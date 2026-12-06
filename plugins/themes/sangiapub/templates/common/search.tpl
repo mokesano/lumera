@@ -8,7 +8,7 @@
  * Search Bar
  *
  *}
-<div class="u-container u-search u-mt-0 u-mb-32">
+<div class="u-container u-search u-mt-32 u-mb-32">
 
     <script type="text/javascript">
         $(function() {ldelim}
