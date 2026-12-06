@@ -387,4 +387,9 @@ Pastikan Anda mengatur tipe judul yang valid. Nilai dukungan adalah "disingkat",
 	<message key="submission.nameRequired">Nama diperlukan untuk item ini.</message>
 	<message key="submission.date.mmdd">MM-DD</message>
 	<message key="submission.date.yyyymmdd">YYYY-MM-DD</message>
+
+	<!-- [LUMERA] Teks default deklarasi Step 3 (padanan en_US) -->
+	<message key="article.competingInterest.statement">Para penulis menyatakan tidak memiliki kepentingan finansial maupun hubungan pribadi yang diketahui dapat memengaruhi karya yang dilaporkan dalam artikel ini.</message>
+	<message key="article.ethicalApproval.statement">Artikel ini tidak memerlukan persetujuan etik. Seluruh prosedur yang dilakukan sesuai dengan standar etika komite yang bertanggung jawab atas penelitian pada manusia (institusional dan nasional) serta Deklarasi Helsinki tahun 1975 sebagaimana direvisi pada tahun 2008.</message>
+	<message key="article.generativeAiDeclaration.statement">Dalam penyusunan karya ini, para penulis tidak menggunakan perangkat AI seperti ChatGPT, DeepSeek, atau sejenisnya untuk meningkatkan keterbacaan dan bahasa naskah.</message>
 </locale>

@@ -70,11 +70,6 @@ scheduled_tasks = Off
 ; warnings and notices.
 scheduled_tasks_report_error_only = On
 
-; [LUMERA] Probability Gate, tipe data integer untuk mt_rand
-; untuk menghindari serangan bot yang mengakibatkan database overload request
-; Default: 100 (Artinya hanya 1 dari 100 request yang akan memicu cek database)
-; acron_throttle = 100
-
 ; Short and long date formats
 date_format_trunc = "%m-%d"
 date_format_short = "%Y-%m-%d"
@@ -260,9 +255,9 @@ files_dir = files
 ; Path to the directory to store public uploaded files
 ; (This directory should be web-accessible and the specified path
 ; should be relative to the base ScholarWizdam directory)
-; Windows users should use forward slashes
-; public_files_dir = public
-public_files_dir = storage/uploads
+; Windows users should use forward slashes.
+; public_files_dir = storage/uploads
+public_files_dir = public
 
 ; Permissions mask for created files and directories
 umask = 0022

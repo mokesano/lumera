@@ -114,8 +114,20 @@ class SubmitHandler extends AuthorHandler {
                     if ($request->getUserVar('addAuthor')) {
                         // Add a author
                         $editData = true;
-                        $authors = $submitForm->getData('authors');
-                        array_push($authors, []);
+                        $authors = (array) $submitForm->getData('authors');
+                        $authors[] = [
+                            'authorId' => 0,
+                            'firstName' => '',
+                            'middleName' => '',
+                            'lastName' => '',
+                            'email' => '',
+                            'orcid' => '',
+                            'url' => '',
+                            'country' => '',
+                            'affiliation' => [],
+                            'biography' => [],
+                            'creditRoles' => [],
+                        ];
                         $submitForm->setData('authors', $authors);
 
                     } elseif (($delAuthor = $request->getUserVar('delAuthor')) && count($delAuthor) == 1) {
@@ -457,8 +469,12 @@ class SubmitHandler extends AuthorHandler {
         if ($realArticleId > 0) {
             $article = $articleDao->getArticle($realArticleId);
             
-            // Keamanan: Pastikan artikel milik user dan jurnal yang benar
-            if (!$article || $article->getUserId() !== $user->getId() || $article->getJournalId() !== $journal->getId()) {
+            // Keamanan: Pastikan artikel milik user dan jurnal yang benar.
+            if (
+                !$article
+                || (int) $article->getUserId() !== (int) $user->getId()
+                || (int) $article->getJournalId() !== (int) $journal->getId()
+            ) {
                 $realRequest->redirect(null, 'author');
                 return false;
             }

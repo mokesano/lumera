@@ -108,7 +108,7 @@ RewriteEngine On
  # (c) Endpoint diagnostik — batasi ke IP Anda.
  #     Ganti 203.0.113.45 dengan IP publik Anda (cek di https://ifconfig.me)
  RewriteCond %{REMOTE_ADDR} !^203\.0\.113\.45$
- RewriteRule ^(diagnostic|health)\.php$ - [F,L]
+ RewriteRule ^diagnostic\.php$ - [F,L]
 
 
  # ========================================================
@@ -128,22 +128,6 @@ RewriteEngine On
  # BAGIAN 4: API ENDPOINTS - CUSTOM APLIKASI
  # Mengarahkan URL API ke file PHP handler yang sesuai
  # ----------------------------------------------------------------
- 
- # API SINTA IMPACT FACTOR
- # Endpoint: /api/sinta
- # Fungsi: Mengambil data impact factor dari database Sinta
- # [L,QSA] = Last rule + Query String Append
- # RewriteRule ^api/sinta$ plugins/themes/sangiapub/php/sinta_impact/SintaProxyHandler.php [L,QSA]
- 
- # API SINTA SCORE VERSION 2 (IMPROVED)
- # Endpoint: /api/sinta_v2  
- # Fungsi: Versi terbaru untuk mengambil skor Sinta journal
- RewriteRule ^api/sinta_v2$ plugins/themes/sangiapub/php/sinta_impact/SintaScoreNEW.php [L,QSA]
- 
- # API CITATION COUNT BY DOI
- # Endpoint: /api/citedby
- # Fungsi: Mengambil jumlah sitasi artikel berdasarkan DOI
- RewriteRule ^api/citedby$ plugins/themes/sangiapub/php/citations/doi_citation.php [L,QSA]
  
  # API ORCID RESEARCHER DATA
  # Endpoint: /api/orcid
@@ -165,7 +149,7 @@ RewriteEngine On
  # Endpoint: /api/journalscopus
  # Fungsi: Mengambil data jurnal dari database Scopus
  # RewriteRule ^api/journalscopus$ plugins/themes/sangiapub/php/Metrics_journal_scopus/journal_metrics.php [L,QSA]
- Redirect 301 /api/journalscopus https://wizdam.sangia.org
+ Redirect 301 /api/journalscopus https://scopus.sangia.org/
  
  # API SDG MAPPING VERSION 2-5
  # Endpoint: /api/sdg_v2, /api/sdg_v3, /api/sdg_v4, /api/sdg_v5

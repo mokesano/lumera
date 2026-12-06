@@ -11,7 +11,7 @@ declare(strict_types=1);
  * @ingroup index
  * @brief System Entry Point.
  *
- * This is the bootstrap loader for the Sangia Publisher Platform.
+ * Bootstrap loader for the Sangia Publisher Platform.
  * It initializes the core engine and dispatches the request to the
  * appropriate Service Handler based on Publisher Centric Routing.
  */
@@ -27,6 +27,13 @@ if (!file_exists($bootstrap)) {
     die('Lumera Frontedge Engine Error: Core components are missing or corrupt. System halted.');
 }
 require($bootstrap);
+
+// [SHIM] Tangkap request asset gambar (skema semantik & kompatibilitas)
+import('lib.wizdam.image.AssetDispatcher');
+$pathInfo = isset($_SERVER['PATH_INFO']) ? (string) $_SERVER['PATH_INFO'] : '';
+if ($pathInfo !== '' && AssetDispatcher::dispatch($pathInfo)) {
+    exit; // Jaga-jaga; dispatch() sendiri sudah exit().
+}
 
 // [LUMERA ARCHITECTURE] Fluent Execution
 Application::get()->execute();

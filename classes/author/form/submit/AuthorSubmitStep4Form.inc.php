@@ -5,11 +5,18 @@ declare(strict_types=1);
  * @file classes/author/form/submit/AuthorSubmitStep4Form.inc.php
  *
  * Copyright (c) 2017-2026 Sangia Publishing House
+ * Copyright (c) 2017-2026 Rochmady and Lumera Team
  * Distributed under the GNU GPL v3.
  *
  * @class AuthorSubmitStep4Form
  * @ingroup author_form_submit
  *
+ * @brief Step 4 of the author submission wizard.
+ * Combines the main manuscript upload (formerly Step 2) and supplementary 
+ * file management (formerly Step 4). Supplementary file metadata management 
+ * (add/edit/delete) remains handled by the separate AuthorSubmitSuppFileForm, 
+ * which correctly targets this step in the restructured workflow.
+ * 
  * @brief [WIZDAM] Step 4 dari wizard submit yang DIRESTRUKTURISASI --
  * GABUNGAN upload naskah utama (Step 2 lama) DAN file pendukung
  * (Step 4 lama) dalam satu step.
@@ -133,7 +140,10 @@ class AuthorSubmitStep4Form extends AuthorSubmitForm {
                 $errorMsg
             );
         } else {
-            $errorMsg = __('common.notification.uploadFailed');
+            // [LUMERA] Sebelumnya __('common.notification.uploadFailed')
+            // dipanggil tanpa parameter {$filename} dan tanpa membedakan
+            // penyebab (ukuran melebihi batas, tidak ada file, dsb.).
+            $errorMsg = $this->_getUploadErrorMessage($fileName);
         }
 
         if (!empty($submissionFileId)) {
@@ -147,11 +157,14 @@ class AuthorSubmitStep4Form extends AuthorSubmitForm {
             );
             return true;
         } else {
-            $this->addError('submissionFile', $errorMsg ?: __('common.notification.uploadFailed'));
+            $errorMsg = $errorMsg ?: $this->_getUploadErrorMessage($fileName);
+            $this->addError('submissionFile', $errorMsg);
             $this->errorFields['submissionFile'] = 1;
+            // [LUMERA] Notifikasi error sekarang membawa isi pesan.
             $notificationManager->createTrivialNotification(
                 $userId,
-                NOTIFICATION_TYPE_ERROR
+                NOTIFICATION_TYPE_ERROR,
+                ['contents' => $errorMsg]
             );
             return false;
         }
@@ -163,14 +176,6 @@ class AuthorSubmitStep4Form extends AuthorSubmitForm {
      * @return int the article ID
      */
     public function execute($object = null) {
-        // --- Bagian upload naskah utama (dari Step 2 lama) ---
-        if (isset($_FILES['submissionFile']) && !empty($_FILES['submissionFile']['name'])) {
-            $uploadSuccess = $this->uploadSubmissionFile('submissionFile');
-            if (!$uploadSuccess) {
-                return $this->articleId;
-            }
-        }
-
         /** @var ArticleDAO $articleDao */
         $articleDao = DAORegistry::getDAO('ArticleDAO');
         $article = $articleDao->getArticle($this->articleId);
@@ -182,6 +187,65 @@ class AuthorSubmitStep4Form extends AuthorSubmitForm {
         }
 
         return $this->articleId;
+    }
+
+    /**
+     * File upload validates.
+     * Ensures pending file uploads are processed before saving, and enforces 
+     * that a main submission file is present before proceeding to Step 5.
+     * @param bool $callHooks
+     * @return bool
+     */
+    public function validate($callHooks = true) {
+        if ($this->_hasPendingUpload('submissionFile')) {
+            // Bila gagal, uploadSubmissionFile() sudah menambahkan error.
+            $this->uploadSubmissionFile('submissionFile');
+        } elseif (!$this->article || (int) $this->article->getSubmissionFileId() <= 0) {
+            $this->addError('submissionFile', __('author.submit.noSubmissionFile'));
+            $this->errorFields['submissionFile'] = 1;
+        }
+
+        return parent::validate($callHooks);
+    }
+
+    /**
+     * Checks if a file has been selected for upload in the given field, 
+     * including cases where PHP upload errors occur (e.g., exceeding upload_max_filesize).
+     * @param string $fileName
+     * @return bool
+     */
+    protected function _hasPendingUpload($fileName) {
+        return isset($_FILES[$fileName])
+            && (string) ($_FILES[$fileName]['name'] ?? '') !== ''
+            && (int) ($_FILES[$fileName]['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+    }
+
+    /**
+     * Generates a specific upload error message based on the PHP upload error code.
+     * The filename is escaped to prevent XSS in form error displays.
+     * @param string $fileName
+     * @return string
+     */
+    protected function _getUploadErrorMessage($fileName) {
+        $file = $_FILES[$fileName] ?? null;
+        $code = $file ? (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) : UPLOAD_ERR_NO_FILE;
+
+        if ($code === UPLOAD_ERR_NO_FILE) {
+            return __('author.submit.noSubmissionFile');
+        }
+
+        $safeName = htmlspecialchars((string) ($file['name'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $message = __('common.notification.uploadFailed', ['filename' => $safeName]);
+
+        if ($code === UPLOAD_ERR_INI_SIZE || $code === UPLOAD_ERR_FORM_SIZE) {
+            $message .= ' (max. ' . htmlspecialchars((string) ini_get('upload_max_filesize'), ENT_QUOTES, 'UTF-8') . ')';
+        } elseif ($code !== UPLOAD_ERR_OK) {
+            // Kegagalan di sisi server (folder tmp hilang, disk penuh,
+            // ekstensi memblokir) -- catat untuk administrator.
+            error_log('[LUMERA UPLOAD] Submission file upload failed, PHP error code ' . $code . ' for article ' . (int) $this->articleId);
+        }
+
+        return $message;
     }
 
 }

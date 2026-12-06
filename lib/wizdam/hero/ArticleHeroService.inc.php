@@ -6,34 +6,12 @@ declare(strict_types=1);
  *
  * Copyright (c) 2017-2026 Sangia Publishing House
  * Copyright (c) 2017-2026 Rochmady and Wizdam Team
- * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
+ * Distributed under the GNU GPL v3.
  *
  * @class ArticleHeroService
  * @ingroup wizdam_hero
  *
- * @brief [WIZDAM] Service class untuk seleksi & mempopulasi data Article
- * Hero + Featured homepage jurnal.
- *
- * [MIGRASI] Sebelumnya plugins/themes/{theme}/php/hero_futured/
- * article_hero.php -- file PHP prosedural (bukan class) yang di-include
- * lewat {php}...{/php} block di article_Hero.tpl, jalan dalam konteks
- * object Smarty ($this->assign()/$this->get_template_vars()), dan
- * menyimpan cache-nya sendiri langsung di folder tema
- * (plugins/themes/{theme}/php/hero_futured/cache/) -- rapuh terhadap
- * ganti tema dan tidak konsisten dengan pola cache aplikasi lain.
- *
- * Sekarang jadi class service terintegrasi, mengikuti pola integrasi
- * yang sama dengan TrendsManager/TrendsManagerDAO (Manager statis + DAO
- * terpisah untuk query mentah) dan CitationFetcherService (lokasi cache
- * standar Core::getBaseDir().'/cache/t_wizdam/...', bukan folder tema).
- * Dipanggil dari IndexHandler::journal() persis seperti pemanggilan
- * TrendsManager::assignMostPopularPayload() dkk -- lihat
- * ArticleHeroService::assignArticleHeroPayload().
- *
- * Logika seleksi hero (grace period mingguan + scoring views/downloads/
- * recency) dan strategi cache (smart hash-detection + TTL 7 hari)
- * dipertahankan PERSIS sama dengan skrip lama -- yang berubah cuma
- * arsitekturnya, bukan business logic-nya.
+ * @brief Service class for selecting and populating Article Hero and Featured homepage data.
  */
 
 import('lib.wizdam.hero.ArticleHeroDAO');
@@ -41,8 +19,10 @@ import('lib.wizdam.trends.TrendsManager');
 
 class ArticleHeroService {
 
+    /** @var int Cache TTL in seconds */
     private const CACHE_TTL_SECONDS = 604800; // 7 hari, sama seperti skrip lama.
 
+    /** @var int Maximum number of featured articles to display */
     private const FEATURED_LIMIT = 4;
 
     /** Journal setting 'articleHeroMode' value untuk mode fallback baru (opsi 1-7). */
@@ -58,11 +38,8 @@ class ArticleHeroService {
     private const LEGACY_GRACE_DAYS = 7;
 
     /**
-     * Getter publik untuk masa graceful (dalam hari) mode fallback (opsi 1).
-     * Dipakai oleh JournalSetupStep5Form supaya teks di locale (label +
-     * deskripsi radio button) tidak hardcode angka, melainkan mengambil
-     * langsung dari FALLBACK_GRACE_DAYS di sini -- satu-satunya sumber
-     * kebenaran untuk nilai ini.
+     * Gets the grace period in days for fallback mode.
+     * Used by JournalSetupStep5Form to dynamically populate locale labels without hardcoding.
      * @return int
      */
     public static function getFallbackGraceDays(): int {
@@ -70,10 +47,7 @@ class ArticleHeroService {
     }
 
     /**
-     * Titik masuk utama -- assign data Hero + Featured ke Smarty untuk
-     * homepage jurnal. Dipanggil dari IndexHandler::journal(), persis
-     * pola pemanggilan TrendsManager::assignMostPopularPayload() dkk.
-     *
+     * Main entry point. Assigns Hero and Featured data to the Smarty template for the journal homepage.
      * @param TemplateManager $templateMgr
      * @param Journal $journal
      * @param PKPRequest $request
@@ -83,21 +57,17 @@ class ArticleHeroService {
         $dao = new ArticleHeroDAO();
 
         $heroMode = (int) ($journal->getSetting('articleHeroMode') ?: self::MODE_LEGACY);
-        // [FIX] Gabungkan hash data artikel dengan mode yang dipilih JM.
-        // Tanpa ini, getDataHash() cuma mencerminkan perubahan data artikel
-        // (tanggal terbit/metrik) -- ganti mode di Setup Step 5 tidak
-        // mengubah hash sama sekali, sehingga cache lama (hasil mode
-        // sebelumnya) terus dipakai sampai TTL 7 hari habis.
         $currentHash = md5($dao->getDataHash($journalId) . '|mode=' . $heroMode);
 
         $cached = self::_getFromCache($journalId);
-
-        if ($cached !== null && !self::_isCacheStale($cached, $currentHash)) {
+        if ($cached !== null && !self::_isCacheStale($cached, $currentHash)
+            && ($cached['cover_signature'] ?? null) === self::_getCoverSignature($journal, $dao, self::_getPayloadArticleIds($cached))) {
             self::_assignFromPayload($templateMgr, $cached);
             return;
         }
 
         $payload = self::_buildPayload($journal, $dao, $request, $currentHash);
+        $payload['cover_signature'] = self::_getCoverSignature($journal, $dao, self::_getPayloadArticleIds($payload));
         self::_saveToCache($journalId, $payload);
         self::_assignFromPayload($templateMgr, $payload);
     }
@@ -397,7 +367,7 @@ class ArticleHeroService {
 
     //
     // Mode legacy (articleHeroMode = 2, atau default kalau setting belum
-    // diisi) -- kunjungan+download TERTINGGI. TIDAK DIUBAH.
+    // diisi) -- kunjungan+download TERTINGGI.
     //
 
     /**
@@ -435,11 +405,7 @@ class ArticleHeroService {
     }
 
     /**
-     * Hitung skor tiap kandidat: views + (downloads x 2) + recency +
-     * bonus grace period yang menurun seiring waktu. Sama persis dengan
-     * selectHeroWithWeeklyGrace()/selectFeaturedWithWeeklyGrace() lama,
-     * cuma digabung jadi satu helper (parameter $isHeroScoring menentukan
-     * bobot recency/bonus mana yang dipakai, sesuai skrip asli).
+     * Calculates a score for each candidate based on views, downloads (weighted x2), recency, and a decaying grace period bonus.
      * @param array $candidates
      * @param int $oneWeekAgo
      * @param bool $isHeroScoring
@@ -475,17 +441,12 @@ class ArticleHeroService {
     }
 
     //
-    // Article formatting -- pakai DAO & helper TrendsManager yang sudah
-    // MVC-compliant, BUKAN raw SQL seperti checkHeroOpenAccessStatus()/
-    // findHeroCoverImage() di skrip lama.
+    // Article formatting
     //
 
     /**
-     * Format satu baris kandidat (dari ArticleHeroDAO) jadi array lengkap
-     * siap pakai template -- title, authors, cover image, open access,
-     * keywords, DOI, dst. Sama seperti processArticleResults() lama, tapi
-     * open access & cover image sekarang pakai method MVC-compliant milik
-     * TrendsManager (tidak ada raw SQL tersisa di sini).
+     * Formats a single candidate row into a complete array for the template.
+     * Uses MVC-compliant DAOs and TrendsManager helpers for cover images and Open Access status (no raw SQL).
      * @param array $row
      * @param Journal $journal
      * @param PKPRequest $request
@@ -577,9 +538,7 @@ class ArticleHeroService {
     //
 
     /**
-     * Assign payload (dari cache ATAU baru dibangun) ke Smarty. Bentuk
-     * variabel disamakan persis dengan yang dipakai article_Hero.tpl
-     * sebelumnya (heroArticle sebagai array 1 elemen, latestArticles).
+     * Assigns the payload (from cache or newly built) to the Smarty template.
      * @param TemplateManager $templateMgr
      * @param array $payload
      */
@@ -594,13 +553,80 @@ class ArticleHeroService {
         ]);
     }
 
-    //
-    // Cache -- lokasi standar aplikasi (bukan folder tema seperti skrip
-    // lama), pola sama persis dengan CitationFetcherService: smart hash-
-    // detection + TTL. Cache di-invalidasi kalau SALAH SATU dari dua hal
-    // berubah: (a) data artikel benar-benar berubah (hash beda), atau
-    // (b) sudah lewat 7 hari (weekly update, sesuai nama fitur aslinya).
-    //
+    // Cache management
+
+    /**
+     * Gets the article IDs present in the payload (hero + featured).
+     * @param array $payload
+     * @return int[]
+     */
+    private static function _getPayloadArticleIds(array $payload): array {
+        $ids = [];
+        foreach ((array) ($payload['all_articles'] ?? []) as $article) {
+            if (is_array($article) && isset($article['article_id'])) {
+                $ids[] = (int) $article['article_id'];
+            }
+        }
+        return $ids;
+    }
+
+    /**
+     * Generates a signature of all cover images affecting the hero/featured display.
+     * Includes file modification time and size to detect replacements with the same filename.
+     * @param Journal $journal
+     * @param ArticleHeroDAO $dao
+     * @param int[] $articleIds
+     * @return string
+     */
+    private static function _getCoverSignature(Journal $journal, ArticleHeroDAO $dao, array $articleIds): string {
+        $journalId = (int) $journal->getId();
+        import('classes.file.PublicFileManager');
+        $publicFileManager = new PublicFileManager();
+        $filesDir = (string) $publicFileManager->getJournalFilesPath($journalId);
+        if ($filesDir === '' || ($filesDir[0] !== '/' && !preg_match('#^[A-Za-z]:[/\\\\]#', $filesDir))) {
+            $filesDir = Core::getBaseDir() . '/' . $filesDir; // path relatif terhadap root aplikasi
+        }
+
+        $fileStamp = function ($fileName) use ($filesDir) {
+            $fileName = basename((string) $fileName);
+            if ($fileName === '') {
+                return null;
+            }
+            $path = $filesDir . '/' . $fileName;
+            clearstatcache(true, $path);
+            return is_file($path) ? [@filemtime($path), @filesize($path)] : 'missing';
+        };
+
+        $signature = ['articles' => [], 'issue' => [], 'homepage' => []];
+
+        foreach ($dao->getArticleCoverSettings($articleIds) as $row) {
+            $entry = [(int) $row['article_id'], (string) $row['locale'], (string) $row['setting_name'], (string) $row['setting_value']];
+            if ($row['setting_name'] === 'fileName') {
+                $entry[] = $fileStamp($row['setting_value']);
+            }
+            $signature['articles'][] = $entry;
+        }
+
+        foreach ($dao->getCurrentIssueCoverSettings($journalId) as $row) {
+            $entry = [(int) $row['issue_id'], (string) ($row['locale'] ?? ''), (string) ($row['setting_name'] ?? ''), (string) ($row['setting_value'] ?? '')];
+            if (($row['setting_name'] ?? '') === 'fileName') {
+                $entry[] = $fileStamp($row['setting_value']);
+            }
+            $signature['issue'][] = $entry;
+        }
+
+        foreach ($dao->getHomepageImageSettings($journalId) as $row) {
+            $value = (string) $row['setting_value'];
+            $entry = [(string) $row['locale'], md5($value)];
+            $image = @unserialize($value, ['allowed_classes' => false]);
+            if (is_array($image) && !empty($image['uploadName'])) {
+                $entry[] = $fileStamp($image['uploadName']);
+            }
+            $signature['homepage'][] = $entry;
+        }
+
+        return md5((string) json_encode($signature));
+    }
 
     /**
      * Get cache dir

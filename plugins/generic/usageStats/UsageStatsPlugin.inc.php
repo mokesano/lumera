@@ -476,9 +476,19 @@ class UsageStatsPlugin extends GenericPlugin {
         }
 
         $filePath = $usageEventFilesPath . DIRECTORY_SEPARATOR . $filename;
-        $fp = fopen($filePath, 'ab');
+        // [LUMERA] 'a+b' (bukan 'ab') agar byte terakhir bisa dibaca.
+        // Penulisan selalu tetap di akhir file (mode append).
+        $fp = fopen($filePath, 'a+b');
         
         if ($fp && flock($fp, LOCK_EX)) {
+            // [LUMERA] Bila penulisan sebelumnya terputus di tengah baris
+            // (mis. kuota disk penuh), file tidak berakhir dengan baris baru
+            // dan entri ini akan tertempel di belakang baris rusak tsb.
+            // Mulai di baris baru supaya entri ini tetap terbaca.
+            $stat = fstat($fp);
+            if ($stat && $stat['size'] > 0 && fseek($fp, -1, SEEK_END) === 0 && fread($fp, 1) !== "\n") {
+                $usageLogEntry = PHP_EOL . $usageLogEntry;
+            }
             fwrite($fp, $usageLogEntry);
             flock($fp, LOCK_UN);
             fclose($fp);

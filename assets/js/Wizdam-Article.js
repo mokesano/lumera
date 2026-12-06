@@ -119,10 +119,96 @@ document.addEventListener("DOMContentLoaded", function () {
  * @version 1.0.0
  */
 
+// [LUMERA] Tag inline yang boleh tampil di highlight. Semua tag lain
+// dibuang (teksnya tetap), atribut selalu dibuang.
+const HIGHLIGHT_ALLOWED_TAGS = ['i', 'em', 'b', 'strong', 'u', 'sup', 'sub'];
+// [LUMERA] Tag yang dibuang BESERTA isinya.
+const HIGHLIGHT_DROP_TAGS = ['script', 'style', 'noscript', 'template', 'iframe', 'object'];
+// [LUMERA] Singkatan ilmiah/umum yang titiknya BUKAN akhir kalimat.
+const HIGHLIGHT_ABBREVIATIONS = /\b(spp|sp|subsp|ssp|var|cf|aff|al|dkk|vs|Fig|fig|Tab|tab|No|no|approx|ca)\.(?=\s)/g;
+
+// [LUMERA] Buang semua tag -> teks polos (untuk deteksi bahasa & skor).
+function stripHighlightTags(html) {
+  return String(html || '').replace(/<[^>]*>/g, '');
+}
+
+// [LUMERA] Sederhanakan HTML abstrak/judul SEBELUM diolah:
+// <br> jadi spasi, tag yang diizinkan jadi bentuk polos tanpa atribut
+// (mis. <i class="x"> -> <i>) supaya tidak terpecah saat kalimat dipotong
+// per spasi, <span style="font-style:italic"> jadi <i>, tag lain dibuang
+// (teksnya tetap), dan teks di-escape.
+function normalizeHighlightHtml(html) {
+  if (!html) return '';
+  if (typeof document === 'undefined') return stripHighlightTags(html);
+
+  const tpl = document.createElement('template');
+  tpl.innerHTML = String(html).replace(/<br\s*\/?>/gi, ' ');
+
+  const escapeText = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  let out = '';
+  (function walk(node) {
+    node.childNodes.forEach(child => {
+      if (child.nodeType === 3) {
+        out += escapeText(child.nodeValue);
+      } else if (child.nodeType === 1) {
+        let tag = child.tagName.toLowerCase();
+        if (HIGHLIGHT_DROP_TAGS.includes(tag)) return;
+        if (tag === 'span') {
+          const style = child.getAttribute('style') || '';
+          if (/font-style\s*:\s*italic/i.test(style)) tag = 'i';
+          else if (/font-weight\s*:\s*(bold|[6-9]00)/i.test(style)) tag = 'b';
+        }
+        const keep = HIGHLIGHT_ALLOWED_TAGS.includes(tag);
+        if (keep) out += '<' + tag + '>';
+        walk(child);
+        if (keep) out += '</' + tag + '>';
+      }
+    });
+  })(tpl.content);
+
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+// [LUMERA] Tulis highlight ke elemen sebagai HTML yang AMAN:
+// - buang tag/entitas yang terpotong di ujung (akibat pemendekan teks),
+// - parser HTML browser menutup tag yang belum tertutup,
+// - lalu DIBANGUN ULANG hanya dari tag yang diizinkan, tanpa atribut,
+//   sehingga tidak ada markup lain (script, event handler) yang lolos.
+function renderHighlightHtml(target, html) {
+  const cleaned = String(html || '')
+    .replace(/<[^>]*$/, '')
+    .replace(/&[a-z0-9#]*$/i, '');
+
+  const tpl = document.createElement('template');
+  tpl.innerHTML = cleaned;
+
+  (function copy(from, to) {
+    from.childNodes.forEach(child => {
+      if (child.nodeType === 3) {
+        to.appendChild(document.createTextNode(child.nodeValue));
+      } else if (child.nodeType === 1) {
+        const tag = child.tagName.toLowerCase();
+        if (HIGHLIGHT_DROP_TAGS.includes(tag)) return;
+        if (HIGHLIGHT_ALLOWED_TAGS.includes(tag)) {
+          const el = document.createElement(tag);
+          copy(child, el);
+          if (el.childNodes.length) to.appendChild(el);
+        } else {
+          copy(child, to);
+        }
+      }
+    });
+  })(tpl.content, target);
+}
+
 // Fungsi utama untuk menghasilkan highlight dari abstrak artikel
 function generateArticleHighlights(title, abstract) {
-  // Deteksi bahasa dari abstrak
-  const language = detectLanguage(abstract);
+  // Sederhanakan markup dulu (lihat normalizeHighlightHtml)
+  title = normalizeHighlightHtml(title);
+  abstract = normalizeHighlightHtml(abstract);
+
+  // Deteksi bahasa dari abstrak (teks polos, tanpa tag)
+  const language = detectLanguage(stripHighlightTags(abstract));
   
   // Variabel untuk menyimpan highlight yang akan dihasilkan
   const highlights = [];
@@ -138,13 +224,13 @@ function generateArticleHighlights(title, abstract) {
   if (sentences.length === 0) return highlights;
   
   // 2. Ekstrak konsep utama dari judul
-  const titleConcepts = extractMainConcepts(title, language);
+  const titleConcepts = extractMainConcepts(stripHighlightTags(title), language);
   
   // 3. Beri skor pada setiap kalimat
   const scoredSentences = sentences.map((sentence, index) => {
     return {
       text: sentence,
-      score: scoreSentence(sentence, titleConcepts, index, sentences.length, language),
+      score: scoreSentence(stripHighlightTags(sentence), titleConcepts, index, sentences.length, language),
       index: index
     };
   });
@@ -153,57 +239,61 @@ function generateArticleHighlights(title, abstract) {
   scoredSentences.sort((a, b) => b.score - a.score);
   
   // 5. Pilih kalimat terbaik, maksimal 4 kalimat
+  // [LUMERA] Highlight adalah SARIPATI ABSTRAK. Judul HANYA dipakai
+  // sebagai acuan skor (titleConcepts) dan TIDAK PERNAH ditampilkan sebagai
+  // pointer. Cabang lama "gunakan judul sebagai highlight pertama" dihapus:
+  // cabang itu dulu tidak pernah aktif karena judul salah terambil dari
+  // <h1> logo (teks kosong), dan baru muncul setelah selektor judul
+  // diperbaiki.
+  const selected = []; // { index, text }
   const selectedIndexes = new Set();
   const maxHighlights = Math.min(4, sentences.length);
   
   // Iterasi melalui kalimat, pilih yang berskor tertinggi
   for (const scored of scoredSentences) {
-    // Hanya ambil 4 kalimat terbaik yang berbeda
-    if (highlights.length >= maxHighlights) break;
+    if (selected.length >= maxHighlights) break;
     
     // Hindari kalimat yang terlalu dekat indeksnya (kalimat berurutan)
-    if (selectedIndexes.size > 0) {
-      let tooClose = false;
-      for (const idx of selectedIndexes) {
-        if (Math.abs(scored.index - idx) <= 1) {
-          tooClose = true;
-          break;
-        }
+    let tooClose = false;
+    for (const idx of selectedIndexes) {
+      if (Math.abs(scored.index - idx) <= 1) {
+        tooClose = true;
+        break;
       }
-      if (tooClose) continue;
     }
+    if (tooClose) continue;
     
-    // Ambil teks highlight dari kalimat terpilih
     const highlight = createHighlight(scored.text, titleConcepts, language);
-    if (highlight && highlight.length >= 5) { // minimal 5 karakter
-      highlights.push(highlight);
+    if (highlight && stripHighlightTags(highlight).length >= 5) {
+      selected.push({ index: scored.index, text: highlight });
       selectedIndexes.add(scored.index);
     }
   }
   
-  // 6. Jika kurang dari 4 highlight, tambahkan dari kalimat pertama atau judul
-  if (highlights.length < maxHighlights) {
-    // Gunakan judul sebagai highlight jika belum 4
-    if (title && !highlights.includes(title) && highlights.length < maxHighlights) {
-      const titleHighlight = createHighlight(title, titleConcepts, language);
-      if (titleHighlight && titleHighlight.length >= 5) {
-        highlights.unshift(titleHighlight); // Tambahkan judul sebagai highlight pertama
-      }
-    }
-    
-    // Jika masih kurang, gunakan kalimat pertama yang belum terpilih
-    for (let i = 0; i < sentences.length && highlights.length < maxHighlights; i++) {
-      if (!selectedIndexes.has(i)) {
-        const highlight = createHighlight(sentences[i], titleConcepts, language);
-        if (highlight && highlight.length >= 5 && !highlights.includes(highlight)) {
-          highlights.push(highlight);
-        }
-      }
+  // 6. Jika kurang dari 4, lengkapi dari kalimat abstrak yang belum
+  // terpilih (BUKAN dari judul) -- tetap menurut SKOR tertinggi, kali ini
+  // tanpa aturan "tidak berurutan", supaya kalimat penting (hasil/
+  // kesimpulan) didahulukan daripada kalimat latar belakang di awal.
+  for (const scored of scoredSentences) {
+    if (selected.length >= maxHighlights) break;
+    if (selectedIndexes.has(scored.index)) continue;
+    const highlight = createHighlight(scored.text, titleConcepts, language);
+    if (highlight && stripHighlightTags(highlight).length >= 5 &&
+        !selected.some(item => item.text === highlight)) {
+      selected.push({ index: scored.index, text: highlight });
+      selectedIndexes.add(scored.index);
     }
   }
   
+  // 7. [LUMERA] Urutkan sesuai posisi di abstrak (latar/tujuan ->
+  // metode -> hasil -> kesimpulan) agar pointer terbaca runtut, bukan
+  // acak menurut skor.
+  selected.sort((a, b) => a.index - b.index);
+  
   // Pastikan setiap highlight tidak terlalu panjang (max 200 karakter)
-  return highlights.map(h => shortenHighlight(h, language)).filter(h => h.length > 0);
+  return selected
+    .map(item => shortenHighlight(item.text, language))
+    .filter(h => stripHighlightTags(h).length > 0);
 }
 
 // Deteksi bahasa dari teks
@@ -283,35 +373,42 @@ function splitIntoSentences(text, language) {
   let sentences = [];
   
   // Pra-proses: tangani singkatan umum dan pola khusus
+  // [LUMERA] Lindungi singkatan seperti "sp.", "spp.", "et al.", "dkk." agar kalimat tidak terpotong.
+  text = text.replace(HIGHLIGHT_ABBREVIATIONS, '$1@DOT@');
   let preprocessed = text;
   
   if (language === 'en') {
     // Pra-proses untuk bahasa Inggris
     preprocessed = text
       .replace(/(\b[A-Z][a-z]*\.)(\s*[A-Z][a-z]*\.)+/g, match => match.replace(/\./g, '@DOT@')) // Singkatan seperti U.S.A.
-      .replace(/([A-Za-z]\.)(\d)/g, '$1@DOT@$2') // Pola seperti "Fig.2" atau "p.34"
-      .replace(/(\b[A-Za-z]\.)(\s+[a-z])/g, '$1@DOT@$2'); // Singkatan di tengah kalimat
+      // [LUMERA] Titik DIGANTI penanda (sebelumnya penanda DITAMBAHKAN
+      // setelah titik, sehingga "L. vannamei" menjadi "L.. vannamei").
+      .replace(/([A-Za-z])\.(\d)/g, '$1@DOT@$2') // Pola seperti "Fig.2" atau "p.34"
+      .replace(/(\b[A-Za-z])\.(\s+[a-z])/g, '$1@DOT@$2'); // Singkatan di tengah kalimat
       
     // Split berdasarkan tanda baca akhir kalimat untuk bahasa Inggris
-    sentences = preprocessed.split(/(?<=[.!?])\s+(?=[A-Z"])/);
+    // [LUMERA] Izinkan tag penutup setelah tanda baca (".</i> ")
+    // dan tag pembuka di awal kalimat berikutnya ("<i>Vibrio</i> ...").
+    sentences = preprocessed.split(/(?<=[.!?](?:<\/[a-z]+>)*)\s+(?=[A-Z"<])/);
   } else {
     // Pra-proses untuk bahasa Indonesia
     preprocessed = text
       .replace(/(\b[A-Z][a-z]*\.)(\s*[A-Z][a-z]*\.)+/g, match => match.replace(/\./g, '@DOT@')) // Singkatan
-      .replace(/([A-Za-z]\.)(\d)/g, '$1@DOT@$2') // Gambar atau halaman
-      .replace(/(\b[A-Za-z]\.)(\s+[a-z])/g, '$1@DOT@$2') // Singkatan lain
-      .replace(/(\bdrs?\.)(\s+[A-Z])/g, '$1@DOT@$2') // dr. atau drs.
-      .replace(/(\bbpk?\.)(\s+[A-Z])/g, '$1@DOT@$2'); // bp. atau bpk.
+      // [LUMERA] Titik DIGANTI penanda (lihat catatan versi Inggris).
+      .replace(/([A-Za-z])\.(\d)/g, '$1@DOT@$2') // Gambar atau halaman
+      .replace(/(\b[A-Za-z])\.(\s+[a-z])/g, '$1@DOT@$2') // Singkatan lain
+      .replace(/(\bdrs?)\.(\s+[A-Z])/g, '$1@DOT@$2') // dr. atau drs.
+      .replace(/(\bbpk?)\.(\s+[A-Z])/g, '$1@DOT@$2'); // bp. atau bpk.
       
     // Split berdasarkan tanda baca akhir kalimat untuk bahasa Indonesia
     // Bahasa Indonesia mungkin menggunakan huruf kecil setelah titik
-    sentences = preprocessed.split(/(?<=[.!?])\s+/);
+    sentences = preprocessed.split(/(?<=[.!?](?:<\/[a-z]+>)*)\s+/);
   }
   
   // Pemrosesan pasca-split: pulihkan singkatan dan perbaiki kalimat
   sentences = sentences
     .map(s => s.replace(/@DOT@/g, '.').trim())
-    .filter(s => s.length > 10); // Filter kalimat terlalu pendek
+    .filter(s => stripHighlightTags(s).length > 10); // Filter kalimat terlalu pendek
   
   return sentences;
 }
@@ -442,6 +539,44 @@ function scoreSentence(sentence, titleConcepts, position, totalSentences, langua
   return score;
 }
 
+// [LUMERA] Frasa pembuka yang dibuang agar pointer ringkas & padat.
+// Hanya frasa "pembingkai" (pengantar temuan/kesimpulan) -- isi kalimat
+// tidak diubah.
+const HIGHLIGHT_LEAD_PHRASES = {
+  en: [
+    /^(?:the\s+)?(?:results?|findings?|data|analysis|analyses)\s+(?:of\s+(?:this|the\s+present|the|our)\s+(?:study|research|experiment|work)\s+)?(?:showed|show|shows|indicated|indicate|indicates|revealed|reveal|reveals|demonstrated|demonstrate|demonstrates|suggested|suggest|suggests|confirmed|confirm|confirms)\s+that\s+/i,
+    /^(?:this|the\s+present|our)\s+(?:study|research|experiment|work)\s+(?:showed|shows|found|finds|revealed|reveals|demonstrated|demonstrates|indicated|indicates|confirmed|confirms|concluded|concludes)\s+that\s+/i,
+    /^(?:these|our|the)\s+(?:results?|findings?)\s+(?:suggest|suggests|indicate|indicates|imply|implies|confirm|confirms|show|shows)\s+that\s+/i,
+    /^(?:it\s+(?:was|is)\s+(?:found|concluded|observed|shown|revealed)\s+that)\s+/i,
+    /^(?:in\s+conclusion|to\s+conclude|overall|therefore|thus|hence|consequently|furthermore|moreover|in\s+addition|additionally),?\s+/i,
+    /^(?:based\s+on\s+(?:the|these|our)\s+(?:results?|findings?)),?\s+/i
+  ],
+  id: [
+    /^hasil\s+(?:dari\s+)?(?:penelitian|studi|kajian|analisis|pengamatan|uji)?\s*(?:ini\s+)?(?:menunjukkan|memperlihatkan|mengindikasikan|membuktikan|menyatakan)\s+bahwa\s+/i,
+    /^(?:penelitian|studi|kajian)\s+ini\s+(?:menunjukkan|menemukan|membuktikan|menyimpulkan|mengungkapkan)\s+bahwa\s+/i,
+    /^(?:temuan|hasil)\s+ini\s+(?:menunjukkan|mengindikasikan|membuktikan)\s+bahwa\s+/i,
+    /^(?:dapat\s+disimpulkan|disimpulkan|diketahui|ditemukan)\s+bahwa\s+/i,
+    /^(?:berdasarkan\s+hasil\s+(?:penelitian|analisis|pengamatan)(?:\s+ini)?),?\s+(?:diketahui\s+bahwa\s+|dapat\s+disimpulkan\s+bahwa\s+)?/i,
+    /^(?:oleh\s+karena\s+itu|dengan\s+demikian|sehingga|selain\s+itu|kesimpulannya|secara\s+keseluruhan),?\s+/i
+  ]
+};
+
+function condenseHighlight(text, language) {
+  const patterns = HIGHLIGHT_LEAD_PHRASES[language] || [];
+  let result = text;
+  // Ulangi agar frasa bertumpuk ikut terbuang ("Therefore, the results
+  // showed that ..."). Batasi 3 putaran.
+  for (let round = 0; round < 3; round++) {
+    const before = result;
+    for (const pattern of patterns) result = result.replace(pattern, '');
+    if (result === before) break;
+  }
+  // Jangan sampai kalimat tinggal terlalu pendek; kembalikan aslinya.
+  if (stripHighlightTags(result).split(/\s+/).length < 4) return text;
+  // Kapitalkan huruf pertama yang terlihat (abaikan tag pembuka, mis. <i>).
+  return result.replace(/^((?:<[^>]+>)*)([a-z])/, (m, tags, ch) => tags + ch.toUpperCase());
+}
+
 // Buat highlight yang bermakna dari kalimat berdasarkan bahasa
 function createHighlight(sentence, concepts, language) {
   if (!sentence) return '';
@@ -456,6 +591,11 @@ function createHighlight(sentence, concepts, language) {
     // Hapus label bagian dalam bahasa Indonesia
     highlight = highlight.replace(/^(pendahuluan|metode|hasil|kesimpulan|pembahasan):\s*/i, '');
   }
+
+  // [LUMERA] Padatkan: buang frasa pembuka yang tidak membawa isi
+  // ("The results showed that ...", "Hasil penelitian menunjukkan bahwa
+  // ...") sehingga pointer langsung menyatakan temuannya.
+  highlight = condenseHighlight(highlight, language);
   
   // Normalisasi spasi
   highlight = highlight.replace(/\s+/g, ' ');
@@ -509,7 +649,7 @@ function createHighlight(sentence, concepts, language) {
     }
     
     // Tambahkan tanda titik jika belum ada
-    if (!highlight.match(/[.!?]$/)) {
+    if (!highlight.match(/[.!?](<\/[a-z]+>)*$/)) {
       highlight += '.';
     }
   }
@@ -523,16 +663,29 @@ function shortenHighlight(text, language) {
   
   const maxLength = 200; // Maksimal 200 karakter
   
+  // [LUMERA] Panjang dihitung dari teks yang TERLIHAT (tanpa tag).
+  const visibleLength = t => stripHighlightTags(t).length;
+
   // Jika sudah cukup pendek, gunakan apa adanya
-  if (text.length <= maxLength) return text;
+  if (visibleLength(text) <= maxLength) return text;
   
   // Potong berdasarkan kalimat
-  const sentences = text.split(/(?<=[.!?])\s+/);
+  // [LUMERA] Lindungi singkatan ("sp.", "et al.", "L.") agar tidak
+  // dianggap akhir kalimat -- sebelumnya judul "... of <i>Pseudomonas</i>
+  // sp. and molds ..." terpotong menjadi "... of Pseudomonas sp."
+  // Titik singkatan diganti sementara dengan U+2024 (panjang sama, 1
+  // karakter) agar seluruh logika pemotongan di bawah tidak melihatnya
+  // sebagai akhir kalimat; dikembalikan menjadi titik di akhir fungsi.
+  const ABBR_DOT = '\u2024';
+  const protectedText = text
+    .replace(HIGHLIGHT_ABBREVIATIONS, '$1' + ABBR_DOT)
+    .replace(/(\b[A-Za-z])\.(\s+[a-z])/g, '$1' + ABBR_DOT + '$2');
+  const sentences = protectedText.split(/(?<=[.!?](?:<\/[a-z]+>)*)\s+/);
   let shortened = sentences[0];
   
   // Tambahkan kalimat berikutnya jika masih dalam batas
   for (let i = 1; i < sentences.length; i++) {
-    if ((shortened + ' ' + sentences[i]).length <= maxLength) {
+    if (visibleLength(shortened + ' ' + sentences[i]) <= maxLength) {
       shortened += ' ' + sentences[i];
     } else {
       break;
@@ -540,7 +693,7 @@ function shortenHighlight(text, language) {
   }
   
   // Jika masih terlalu panjang, potong dengan cerdas
-  if (shortened.length > maxLength) {
+  if (visibleLength(shortened) > maxLength) {
     // Cari posisi terakhir dari penanda "., !, ?"
     const lastPunctuation = Math.max(
       shortened.lastIndexOf('. ', maxLength),
@@ -563,7 +716,7 @@ function shortenHighlight(text, language) {
     }
   }
   
-  return shortened;
+  return shortened.replace(/\u2024/g, '.');
 }
 
 // Fungsi untuk mendapatkan judul dan abstrak dari halaman artikel
@@ -577,6 +730,10 @@ function getArticleComponents() {
     
     // Coba temukan judul artikel
     const titleSelectors = [
+      '#screen-reader-main-title .title-text',
+      '.title-text',
+      'meta[name="citation_title"]',
+      '#screen-reader-main-title',
       'h1.article-title',
       'h1.title',
       'h1.page-title',
@@ -590,7 +747,13 @@ function getArticleComponents() {
     for (const selector of titleSelectors) {
       const titleElement = document.querySelector(selector);
       if (titleElement) {
-        components.title = titleElement.textContent || titleElement.content || '';
+        if (titleElement.tagName === 'META') {
+          components.title = titleElement.content || '';
+        } else {
+          const clone = titleElement.cloneNode(true);
+          clone.querySelectorAll('.article-dochead').forEach(el => el.remove());
+          components.title = clone.innerHTML || '';
+        }
         break;
       }
     }
@@ -611,7 +774,7 @@ function getArticleComponents() {
     for (const selector of abstractSelectors) {
       const abstractElement = document.querySelector(selector);
       if (abstractElement) {
-        components.abstract = abstractElement.innerHTML || abstractElement.content || '';
+        components.abstract = (abstractElement.tagName === 'META' ? abstractElement.content : abstractElement.innerHTML) || '';
         break;
       }
     }
@@ -635,7 +798,7 @@ function displayArticleHighlights() {
     }
     
     // Deteksi bahasa abstrak
-    const language = detectLanguage(abstract);
+    const language = detectLanguage(stripHighlightTags(normalizeHighlightHtml(abstract)));
     
     // Hanya hasilkan highlight untuk bahasa yang didukung (Inggris dan Indonesia)
     if (language !== 'en' && language !== 'id') {
@@ -687,7 +850,7 @@ function displayArticleHighlights() {
       contentSpan.className = 'u-ml-16';
 
       const p = document.createElement('p');
-      p.textContent = highlight;
+      renderHighlightHtml(p, highlight);
 
       contentSpan.appendChild(p);
       li.appendChild(labelSpan);
@@ -729,7 +892,9 @@ if (typeof module !== 'undefined') {
     detectLanguage,
     createHighlight,
     shortenHighlight,
-    getArticleComponents
+    getArticleComponents,
+    normalizeHighlightHtml,
+    stripHighlightTags
   };
 }
 

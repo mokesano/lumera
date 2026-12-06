@@ -6,7 +6,7 @@ declare(strict_types=1);
  *
  * Copyright (c) 2017-2026 Sangia Publishing House
  * Copyright (c) 2017-2026 Rochmady and Wizdam Team
- * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
+ * Distributed under the GNU GPL v3.
  *
  * @class ArticleHeroDAO
  * @ingroup wizdam_hero
@@ -446,6 +446,88 @@ class ArticleHeroDAO extends DAO {
      * @return string
      */
     public function getArticleCoverPageAltText(int $articleId): string {
+        return $this->_getArticleCoverPageAltTextInternal($articleId);
+    }
+
+    /**
+     * Get cover page settings for multiple articles in a single query.
+     * @param int[] $articleIds
+     * @return array<int, array{article_id: int, locale: string, setting_name: string, setting_value: string}>
+     */
+    public function getArticleCoverSettings(array $articleIds): array {
+        $articleIds = array_values(array_unique(array_filter(array_map('intval', $articleIds))));
+        if (empty($articleIds)) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($articleIds), '?'));
+        $result = $this->retrieve(
+            "SELECT article_id, locale, setting_name, setting_value
+             FROM article_settings
+             WHERE article_id IN ($placeholders)
+               AND setting_name IN ('fileName', 'showCoverPage', 'coverPageAltText')
+             ORDER BY article_id, setting_name, locale",
+            $articleIds
+        );
+        return $this->_collectRows($result);
+    }
+
+    /**
+     * Get cover page settings for the current issue.
+     * @param int $journalId
+     * @return array
+     */
+    public function getCurrentIssueCoverSettings(int $journalId): array {
+        $result = $this->retrieve(
+            "SELECT i.issue_id, s.locale, s.setting_name, s.setting_value
+             FROM issues i
+             LEFT JOIN issue_settings s ON s.issue_id = i.issue_id
+               AND s.setting_name IN ('fileName', 'showCoverPage', 'hideCoverPageArchives', 'coverPageAltText')
+             WHERE i.journal_id = ? AND i.current = 1
+             ORDER BY s.setting_name, s.locale",
+            [$journalId]
+        );
+        return $this->_collectRows($result);
+    }
+
+    /**
+     * Get homepage image settings for a given journal.
+     * @param int $journalId
+     * @return array
+     */
+    public function getHomepageImageSettings(int $journalId): array {
+        $result = $this->retrieve(
+            "SELECT locale, setting_value
+             FROM journal_settings
+             WHERE journal_id = ? AND setting_name = 'homepageImage'
+             ORDER BY locale",
+            [$journalId]
+        );
+        return $this->_collectRows($result);
+    }
+
+    /**
+     * Get all rows from a query result and return them as an array of associative arrays.
+     * @param mixed $result
+     * @return array
+     */
+    private function _collectRows($result): array {
+        $rows = [];
+        if ($result) {
+            while (!$result->EOF) {
+                $rows[] = $result->GetRowAssoc(false);
+                $result->MoveNext();
+            }
+            $result->Close();
+        }
+        return $rows;
+    }
+
+    /**
+     * Get the alt text for an article's cover page getArticleCoverPageAltText().
+     * @param int $articleId
+     * @return string
+     */
+    private function _getArticleCoverPageAltTextInternal(int $articleId): string {
         $result = $this->retrieve(
             'SELECT setting_value FROM article_settings WHERE article_id = ? AND setting_name = ? LIMIT 1',
             [$articleId, 'coverPageAltText']

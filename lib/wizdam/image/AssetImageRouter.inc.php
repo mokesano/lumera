@@ -35,7 +35,12 @@ class AssetImageRouter {
         $type     = $parts[1] ?? null;       
         $id       = isset($parts[2]) ? (int)$parts[2] : 0; 
 
-        if (!$type || !$id) return false;
+        // [FIX] Sebelumnya "!$id" menolak id=0 -- padahal tipe SITE-LEVEL
+        // (siteLogo) memang tidak punya id per-objek, sengaja memakai
+        // konstanta 0 sebagai placeholder. Cuma $type yang wajib ada;
+        // $id boleh 0 UNTUK tipe site-level tertentu.
+        if (!$type) return false;
+        if ($id === 0 && !in_array($type, ['siteLogo'], true)) return false;
 
         $width = 0; 
         $height = 0;
@@ -107,6 +112,22 @@ class AssetImageRouter {
                 }
                 break;
 
+            case 'siteLogo':
+                // [WIZDAM] Logo penerbit -- setting SITE-LEVEL tunggal
+                // (Site::getSetting('publisherLogo')), pola identik
+                // 'profile': $journalId tetap 0, sumber dari getSiteFilesPath().
+                /** @var SiteDAO $siteDao */
+                $siteDao = DAORegistry::getDAO('SiteDAO');
+                $site = $siteDao->getSite();
+                if ($site) {
+                    $logo = $site->getSetting('publisherLogo');
+                    if (is_array($logo) && isset($logo['uploadName'])) {
+                        $fileName = $logo['uploadName'];
+                    }
+                }
+                $subFolder = 'site_logo';
+                break;
+
             case 'profile':
                 // [WIZDAM] Foto profil user/editor TIDAK tersimpan sebagai
                 // field DB (beda dari issue/article/header di atas) --
@@ -131,11 +152,11 @@ class AssetImageRouter {
         }
 
         // Set path sumber asli
-        // [WIZDAM] 'profile' bersumber dari getSiteFilesPath() (site-level),
-        // tipe lain (issue/article/header) tetap getJournalFilesPath()
-        // (per-jurnal, $journalId).
+        // [WIZDAM] 'profile' & 'siteLogo' bersumber dari getSiteFilesPath()
+        // (site-level, $journalId tetap 0), tipe lain (issue/article/header)
+        // tetap getJournalFilesPath() (per-jurnal, $journalId).
         $pubMgr = new PublicFileManager();
-        $sourcePath = ($type === 'profile')
+        $sourcePath = in_array($type, ['profile', 'siteLogo'], true)
             ? $pubMgr->getSiteFilesPath() . '/' . $fileName
             : $pubMgr->getJournalFilesPath($journalId) . '/' . $fileName;
 
@@ -152,7 +173,14 @@ class AssetImageRouter {
         }
         
         $targetName = sprintf("J%d_%s%d%s.%s", $journalId, $type, $id, $dimSuffix, strtolower($ext));
-        $targetDir = Core::getBaseDir() . '/assets/images/' . $subFolder;
+        // [FIX] Sebelumnya Core::getBaseDir() . '/assets/images/' -- menulis
+        // cache di app root, membuat ulang folder assets/ yang sudah
+        // sengaja dikosongkan & dipindah isinya ke public/assets/. Cache
+        // ini konten TURUNAN dari upload, tempatnya di storage/, bukan
+        // app root maupun public/ (outputFile() selalu PHP-mediated lewat
+        // readfile(), tidak pernah mengandalkan file ini web-accessible
+        // langsung).
+        $targetDir = Core::getBaseDir() . '/storage/assets/images/' . $subFolder;
         $targetPath = $targetDir . '/' . $targetName;
 
         // Eksekusi Pendelegasian
