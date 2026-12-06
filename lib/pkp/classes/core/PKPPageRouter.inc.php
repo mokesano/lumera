@@ -177,7 +177,7 @@ class PKPPageRouter extends PKPRouter {
             $path = dirname(INDEX_FILE_LOCATION);
             
             // Nama file cache di-hash agar seragam dan aman dari karakter aneh
-            $this->_cacheFilename = $path . '/cache/wc-' . md5($id) . '.html';
+            $this->_cacheFilename = $path . '/cache/wize-' . md5($id) . '.html';
         }
         return $this->_cacheFilename;
     }
