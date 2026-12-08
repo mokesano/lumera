@@ -480,7 +480,7 @@
 </div>{* END tag class journal-page *}
 
 <div class="editors-socialMedia">
-	<section class="live-area-wrapper {if $issue && $currentJournal->getSetting('publishingMode') != $smarty.const.PUBLISHING_MODE_NONE}cms-highlight-2{else}{if $enableAnnouncementsHomepage && $hasHomepageAnnouncements}{else}cms-highlight{/if}{/if}">
+	<section class="live-area-wrapper {if $issue && $currentJournal->getSetting('publishingMode') != $smarty.const.PUBLISHING_MODE_NONE}cms-highlight-2{elseif !$hasHomepageAnnouncements}cms-highlight{/if}">
 		<div class="live-area">
 		  	<div class="row raw">
 		  		<div class="column medium-12">
