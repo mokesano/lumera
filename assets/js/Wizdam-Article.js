@@ -128,8 +128,15 @@ const HIGHLIGHT_DROP_TAGS = ['script', 'style', 'noscript', 'template', 'iframe'
 const HIGHLIGHT_ABBREVIATIONS = /\b(spp|sp|subsp|ssp|var|cf|aff|al|dkk|vs|Fig|fig|Tab|tab|No|no|approx|ca)\.(?=\s)/g;
 
 // [LUMERA] Buang semua tag -> teks polos (untuk deteksi bahasa & skor).
+// Langkah kedua membuang SISA '<' / '>' yang tidak membentuk tag utuh.
+// Tanpa itu, input bersarang seperti "<scr<script>ipt>" menyisakan
+// "<script" setelah satu kali replace (incomplete multi-character
+// sanitization). Input dari normalizeHighlightHtml() sudah meng-escape
+// '<' teks asli menjadi &lt;, jadi langkah ini tidak menghapus isi teks.
 function stripHighlightTags(html) {
-  return String(html || '').replace(/<[^>]*>/g, '');
+  return String(html || '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/[<>]/g, '');
 }
 
 // [LUMERA] Sederhanakan HTML abstrak/judul SEBELUM diolah:
@@ -1163,4 +1170,4 @@ $(document).ready(function() {
     });
 });
 
-/** Copyright: @author Rochmady and Khayra and Rakha */
+/** Copyright: @author Rochmady, Khayra, and Rakha */
