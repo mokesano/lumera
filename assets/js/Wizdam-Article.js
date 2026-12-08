@@ -128,15 +128,24 @@ const HIGHLIGHT_DROP_TAGS = ['script', 'style', 'noscript', 'template', 'iframe'
 const HIGHLIGHT_ABBREVIATIONS = /\b(spp|sp|subsp|ssp|var|cf|aff|al|dkk|vs|Fig|fig|Tab|tab|No|no|approx|ca)\.(?=\s)/g;
 
 // [LUMERA] Buang semua tag -> teks polos (untuk deteksi bahasa & skor).
-// Langkah kedua membuang SISA '<' / '>' yang tidak membentuk tag utuh.
-// Tanpa itu, input bersarang seperti "<scr<script>ipt>" menyisakan
-// "<script" setelah satu kali replace (incomplete multi-character
-// sanitization). Input dari normalizeHighlightHtml() sudah meng-escape
-// '<' teks asli menjadi &lt;, jadi langkah ini tidak menghapus isi teks.
+// Ditulis sebagai pemindai karakter, BUKAN regex replace: semua yang
+// berada di antara '<' dan '>' dibuang, dan '<' / '>' sendiri TIDAK
+// PERNAH ikut ke hasil. Input bersarang seperti "<scr<script>ipt>"
+// tidak bisa menyisakan "<script" (masalah incomplete multi-character
+// sanitization pada replace(/<[^>]*>/g, '') sekali jalan). Input dari
+// normalizeHighlightHtml() sudah meng-escape '<' teks asli menjadi &lt;,
+// jadi isi teks tidak ikut terbuang.
 function stripHighlightTags(html) {
-  return String(html || '')
-    .replace(/<[^>]*>/g, '')
-    .replace(/[<>]/g, '');
+  const s = String(html || '');
+  let out = '';
+  let inTag = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '<') { inTag = true; continue; }
+    if (c === '>') { inTag = false; continue; }
+    if (!inTag) out += c;
+  }
+  return out;
 }
 
 // [LUMERA] Sederhanakan HTML abstrak/judul SEBELUM diolah:
