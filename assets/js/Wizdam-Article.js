@@ -129,7 +129,13 @@ const HIGHLIGHT_ABBREVIATIONS = /\b(spp|sp|subsp|ssp|var|cf|aff|al|dkk|vs|Fig|fi
 
 // [LUMERA] Buang semua tag -> teks polos (untuk deteksi bahasa & skor).
 function stripHighlightTags(html) {
-  return String(html || '').replace(/<[^>]*>/g, '');
+  const input = String(html || '');
+  if (typeof document === 'undefined') {
+	  return input.replace(/<[^>]*>/g, '');
+	}
+	const tpl = document.createElement('template');
+	tpl.innerHTML = input;
+	return tpl.content.textContent || '';
 }
 
 // [LUMERA] Sederhanakan HTML abstrak/judul SEBELUM diolah:
