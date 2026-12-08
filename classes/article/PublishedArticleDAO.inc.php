@@ -542,11 +542,19 @@ class PublishedArticleDAO extends DAO {
             return $returner;
         }
 
-        if (is_numeric($articleId)) {
-            return $this->getPublishedArticleByArticleId($articleId, $journalId);
-        } else {
-            return $this->getPublishedArticleByPubId('publisher-id', $articleId, $journalId);
+        $articleId = trim((string) $articleId);
+        if ($articleId === '') {
+            return null;
         }
+
+        // Publisher-id DICARI LEBIH DULU, fallback ke ID internal.
+        $publishedArticle = $this->getPublishedArticleByPubId('publisher-id', $articleId, $journalId);
+
+        if (!$publishedArticle && ctype_digit($articleId)) {
+            $publishedArticle = $this->getPublishedArticleByArticleId((int) $articleId, $journalId);
+        }
+
+        return $publishedArticle;
     }
 
     /**
@@ -805,7 +813,7 @@ class PublishedArticleDAO extends DAO {
             return false;
         }
 
-        // Perbaikan WIZDAM: Gunakan sprintf dan %s untuk menghindari double-escaping dari ADODB
+        // [WIZDAM] Gunakan sprintf dan %s untuk menghindari double-escaping dari ADODB
         $this->update(
             sprintf(
                 'UPDATE published_articles
@@ -831,7 +839,7 @@ class PublishedArticleDAO extends DAO {
     }
 
     /**
-     * [SECURITY HARDENED] updates a published article field
+     * Updates a published article field
      * @param int $publishedArticleId
      * @param string $field
      * @param mixed $value
@@ -847,15 +855,6 @@ class PublishedArticleDAO extends DAO {
         if ($field === 'seq' || $field === 'access_status' || $field === 'section_id') {
             $value = (int) $value;
         }
-        // [WIZDAM BUGFIX] Cabang "elseif ($field === 'date_published')"
-        // sebelumnya memakai $this->datetimeToDB($value) -- sama persis
-        // pola rusak yang sudah diperbaiki di NotificationDAO::insertObject()
-        // dan ArticleFileDAO -- hasilnya (string dibungkus kutip literal)
-        // dimasukkan ke $params sebagai parameter terikat (?), membuat
-        // MySQL gagal parse dan diam-diam mengganti dengan
-        // '0000-00-00 00:00:00'. Untuk field ini, $value dipakai APA
-        // ADANYA (sudah dalam format Y-m-d H:i:s dari pemanggil),
-        // cabang khusus tidak diperlukan lagi sama sekali.
 
         $this->update(
             "UPDATE published_articles SET $field = ? WHERE published_article_id = ?", 
@@ -988,7 +987,7 @@ class PublishedArticleDAO extends DAO {
     }
 
     /**
-     * [LUMERA FORK] Mendapatkan artikel navigasi (sebelumnya/berikutnya)
+     * [LUMERA] Mendapatkan artikel navigasi (sebelumnya/berikutnya)
      * SECARA GLOBAL, berdasarkan logika multi-langkah.
      * @param int $currentArticleId
      * @param int $journalId

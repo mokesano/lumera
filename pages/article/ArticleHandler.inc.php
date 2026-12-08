@@ -86,18 +86,11 @@ class ArticleHandler extends Handler {
         /** @var PublishedArticleDAO $publishedArticleDao */
         $publishedArticleDao = DAORegistry::getDAO('PublishedArticleDAO');
 
-        if (is_numeric($articleIdInput)) {
-            $articleObj = $publishedArticleDao->getPublishedArticleByBestArticleId($currentJournalId, $articleIdInput, true);
-        } else {
-            $articleObj = $publishedArticleDao->getPublishedArticleByPubId(
-                'publisher-id',
-                (string) $articleIdInput,
-                $currentJournalId,
-                false
-            );
-        }
+        // [LUMERA] Urutan pencarian (publisher-id dulu, lalu ID internal
+        // untuk angka murni) sepenuhnya ditangani DAO.
+        $articleObj = $publishedArticleDao->getPublishedArticleByBestArticleId($currentJournalId, $articleIdInput);
 
-        return $articleObj ? (int) $articleObj->getId() : (int) $articleIdInput;
+        return $articleObj ? (int) $articleObj->getId() : 0;
     }
 
     /**
@@ -147,17 +140,16 @@ class ArticleHandler extends Handler {
         /** @var PublishedArticleDAO $publishedArticleDao */
         $publishedArticleDao = DAORegistry::getDAO('PublishedArticleDAO');
 
-        // [WIZDAM BUGFIX] Resolusi ID lewat helper bersama _resolveArticleId()
-        // -- menangani ID numerik MAUPUN custom publisher-id string dengan
-        // benar (lihat dokblok helper untuk detail akar masalah & fix).
+        // [WIZDAM] Resolusi ID lewat helper bersama _resolveArticleId()
+        // -- menangani ID numerik MAUPUN custom publisher-id string
         $articleId = $this->_resolveArticleId($articleIdInput, $journal);
         
         $issue = $issueDao ? $issueDao->getIssueByArticleId($articleId, $currentJournalId) : null;
 
-        // [WIZDAM] FIX UTAMA: validate() sekarang menerima 3 parameter dengan benar
+        // [WIZDAM] validate() sekarang menerima 3 parameter dengan benar
         $this->validate($request, $articleId, $galleyId);
         
-        // Setup objek standar OJS
+        // Setup objek standar Lumera
         $journal = $this->journal;
         $issue = $this->issue;
         $article = $this->article;
@@ -202,11 +194,8 @@ class ArticleHandler extends Handler {
             }
         }
 
-        // [FIX] Galley PDF spesifik diminta lewat URL ini -- arahkan ke
-        // halaman standalone (article/articleGalley.tpl), BUKAN lanjutkan
-        // merender article.tpl penuh di bawah (yang membawa serta
-        // article/header.tpl + article/footer.tpl). Ini akar masalah
-        // "footer halaman artikel ikut dirender saat menampilkan PDF".
+        // Galley PDF spesifik diminta lewat URL ini -- arahkan ke
+        // halaman standalone (article/articleGalley.tpl)
         if ($galley && $galley->isPdfGalley()) {
             return $this->viewArticleGalley([$galley->getArticleId(), $galley->getId()], $request);
         }
@@ -446,27 +435,6 @@ class ArticleHandler extends Handler {
         /** @var ArticleFunderDAO $funderDao */
         $funderDao = DAORegistry::getDAO('ArticleFunderDAO');
         $templateMgr->assign('articleFunders', $funderDao->getByArticleId($article->getId())->toArray());
-
-        // [WIZDAM] Tipe Artikel -- label siap-tampil untuk halaman
-        // publik (lihat article.tpl, ditampilkan di dochead bareng
-        // judul Section) supaya template TIDAK perlu memanggil DAO
-        // langsung. Kosong kalau belum ada tipe dipilih sama sekali
-        // (field ini opsional).
-        //
-        // [WIZDAM] REFACTOR -- lookup manual yang dulu ada di sini
-        // (import ArticleTypeCustomDAO + getById() + __()) SUDAH
-        // DIPINDAHKAN menjadi satu-satunya implementasi di
-        // Article::getArticleTypeDisplayLabel() (classes/article/
-        // Article.inc.php), supaya logikanya TIDAK bercabang di 3
-        // tempat berbeda (dulu: di sini, di MetadataForm.inc.php, dan
-        // TIDAK ADA SAMA SEKALI di halaman daftar artikel seperti TOC
-        // issue/pencarian -- itu sebabnya diminta dibuat global).
-        // Article::getArticleTypeDisplayLabel() sendiri sudah aman
-        // dipanggil langsung di sini walau TANPA lewat
-        // ArticleType::attachDisplayLabels() lebih dulu -- ini
-        // halaman SATU artikel saja (bukan daftar), jadi lazy-fallback
-        // bawaannya (baca komentar method tsb.) cukup 1 query kalau
-        // memang perlu, TIDAK ada risiko N+1.
         $templateMgr->assign('articleTypeDisplayLabel', $article->getArticleTypeDisplayLabel());
 
         $templateMgr->display('article/article.tpl');
@@ -479,14 +447,6 @@ class ArticleHandler extends Handler {
      * @param ArticleGalley|null $galley
      */
     public function viewPDFInterstitial($args, $request, $galley = null) {
-        // [WIZDAM BUGFIX] Sebelumnya (int) $args[0] langsung -- getBestArticleId()
-        // SENGAJA mengembalikan publisher-id STRING (mis. "s2023111") untuk
-        // URL cantik saat enablePublicArticleId aktif. (int) pada string yang
-        // diawali huruf menghasilkan 0, membuat validate() SELALU gagal
-        // (redirect ke homepage) untuk artikel yang diakses lewat custom ID --
-        // persis kasus link "Download PDF"/viewer PDF inline yang dibangun
-        // dari getBestArticleId(). Diperbaiki lewat helper _resolveArticleId()
-        // yang sama dipakai view().
         $articleId = $this->_resolveArticleId(isset($args[0]) ? $args[0] : 0, $request->getJournal());
         $galleyId = isset($args[1]) ? (int) $args[1] : 0;
         
@@ -530,14 +490,6 @@ class ArticleHandler extends Handler {
      * @param ArticleGalley|null $galley
      */
     public function viewDownloadInterstitial($args, $request, $galley = null) {
-        // [WIZDAM BUGFIX] Sebelumnya (int) $args[0] langsung -- getBestArticleId()
-        // SENGAJA mengembalikan publisher-id STRING (mis. "s2023111") untuk
-        // URL cantik saat enablePublicArticleId aktif. (int) pada string yang
-        // diawali huruf menghasilkan 0, membuat validate() SELALU gagal
-        // (redirect ke homepage) untuk artikel yang diakses lewat custom ID --
-        // persis kasus link "Download PDF"/viewer PDF inline yang dibangun
-        // dari getBestArticleId(). Diperbaiki lewat helper _resolveArticleId()
-        // yang sama dipakai view().
         $articleId = $this->_resolveArticleId(isset($args[0]) ? $args[0] : 0, $request->getJournal());
         $galleyId = isset($args[1]) ? (int) $args[1] : 0;
         
@@ -584,26 +536,14 @@ class ArticleHandler extends Handler {
     }
 
     /**
-     * [FIX] View a PDF article galley as a standalone page (own header +
-     * common footer, NOT the full article.tpl with article/header.tpl +
-     * article/footer.tpl). Mirrors IssueHandler::viewIssue()'s pattern,
-     * which already does this correctly for issue galleys.
-     *
-     * Root cause this fixes: previously, viewing a PDF galley always fell
-     * through to $templateMgr->display('article/article.tpl') inside
-     * view() below -- the FULL article details page, complete with
-     * article/footer.tpl. The pdfJsViewer plugin's own articleGalley.tpl
-     * (a "Return to Article Details" mini nav bar) was only ever swapped
-     * in as a FRAGMENT via TemplateManager::include, never as an actual
-     * standalone page -- so the real article page's footer kept rendering
-     * around/below it regardless.
-     *
+     * View a PDF article galley as a standalone page (own header + common footer, 
+     * NOT the full article.tpl with article/header.tpl + article/footer.tpl).
      * @param array $args ($articleId, $galleyId)
      * @param PKPRequest $request
      * @return void
      */
     public function viewArticleGalley($args, $request) {
-        $articleId = isset($args[0]) ? $args[0] : 0;
+        $articleId = $this->_resolveArticleId(isset($args[0]) ? $args[0] : 0, $request->getJournal());
         $galleyId = isset($args[1]) ? $args[1] : 0;
 
         $this->validate($request, $articleId, $galleyId);
@@ -654,14 +594,6 @@ class ArticleHandler extends Handler {
      * @param PKPRequest $request
      */
     public function viewFile($args, $request) {
-        // [WIZDAM BUGFIX] Sebelumnya (int) $args[0] langsung -- getBestArticleId()
-        // SENGAJA mengembalikan publisher-id STRING (mis. "s2023111") untuk
-        // URL cantik saat enablePublicArticleId aktif. (int) pada string yang
-        // diawali huruf menghasilkan 0, membuat validate() SELALU gagal
-        // (redirect ke homepage) untuk artikel yang diakses lewat custom ID --
-        // persis kasus link "Download PDF"/viewer PDF inline yang dibangun
-        // dari getBestArticleId(). Diperbaiki lewat helper _resolveArticleId()
-        // yang sama dipakai view().
         $articleId = $this->_resolveArticleId(isset($args[0]) ? $args[0] : 0, $request->getJournal());
         $galleyId = isset($args[1]) ? $args[1] : 0;
         $fileId = isset($args[2]) ? (int) $args[2] : 0;
@@ -707,14 +639,6 @@ class ArticleHandler extends Handler {
      * @param PKPRequest $request
      */
     public function download($args, $request) {
-        // [WIZDAM BUGFIX] Sebelumnya (int) $args[0] langsung -- getBestArticleId()
-        // SENGAJA mengembalikan publisher-id STRING (mis. "s2023111") untuk
-        // URL cantik saat enablePublicArticleId aktif. (int) pada string yang
-        // diawali huruf menghasilkan 0, membuat validate() SELALU gagal
-        // (redirect ke homepage) untuk artikel yang diakses lewat custom ID --
-        // persis kasus link "Download PDF"/viewer PDF inline yang dibangun
-        // dari getBestArticleId(). Diperbaiki lewat helper _resolveArticleId()
-        // yang sama dipakai view().
         $articleId = $this->_resolveArticleId(isset($args[0]) ? $args[0] : 0, $request->getJournal());
         $galleyId = isset($args[1]) ? $args[1] : 0;
         
@@ -748,14 +672,6 @@ class ArticleHandler extends Handler {
      * @param PKPRequest $request
      */
     public function downloadSuppFile($args, $request) {
-        // [WIZDAM BUGFIX] Sebelumnya (int) $args[0] langsung -- getBestArticleId()
-        // SENGAJA mengembalikan publisher-id STRING (mis. "s2023111") untuk
-        // URL cantik saat enablePublicArticleId aktif. (int) pada string yang
-        // diawali huruf menghasilkan 0, membuat validate() SELALU gagal
-        // (redirect ke homepage) untuk artikel yang diakses lewat custom ID --
-        // persis kasus link "Download PDF"/viewer PDF inline yang dibangun
-        // dari getBestArticleId(). Diperbaiki lewat helper _resolveArticleId()
-        // yang sama dipakai view().
         $articleId = $this->_resolveArticleId(isset($args[0]) ? $args[0] : 0, $request->getJournal());
         $suppId = isset($args[1]) ? $args[1] : 0;
 
@@ -834,10 +750,14 @@ class ArticleHandler extends Handler {
         /** @var PublishedArticleDAO $publishedArticleDao */
         $publishedArticleDao = DAORegistry::getDAO('PublishedArticleDAO');
         if ($publishedArticleDao) {
-            if ($journal->getSetting('enablePublicArticleId')) {
-                $publishedArticle = $publishedArticleDao->getPublishedArticleByBestArticleId($journalId, $articleId, true);
-            } else {
-                $publishedArticle = $publishedArticleDao->getPublishedArticleByArticleId((int) $articleId, $journalId, true);
+            // Semua entry point me-resolve args[0] menjadi ID internal lewat _resolveArticleId().
+            $articleIdString = (string) $articleId;
+            if (ctype_digit($articleIdString)) {
+                $publishedArticle = $publishedArticleDao->getPublishedArticleByArticleId((int) $articleIdString, $journalId);
+            }
+            // Fallback untuk pemanggil lama yang masih mengirim publisher-id mentah.
+            if (!$publishedArticle && $journal->getSetting('enablePublicArticleId')) {
+                $publishedArticle = $publishedArticleDao->getPublishedArticleByBestArticleId($journalId, $articleIdString);
             }
         }
 
