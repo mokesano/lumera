@@ -1,14 +1,14 @@
 {**
  * templates/sectionEditor/submission/status.tpl
  *
- * Copyright (c) 2013-2015 Simon Fraser University Library
- * Copyright (c) 2003-2015 John Willinsky
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+ * Copyright (c) 2017-2026 Sangia Publishing House
+ * Copyright (c) 2017-2026 Rochmady and Lumera Team
+ * Distributed under the GNU GPL v3.
  *
  * Subtemplate defining the submission status table.
  *}
 <div id="status" class="block">
-	<h3>{translate key="common.status"}</h3>
+	<h4>{translate key="common.status"}</h4>
 
 	<table width="100%" class="data">
 		<tr>

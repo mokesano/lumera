@@ -70,11 +70,6 @@ scheduled_tasks = Off
 ; warnings and notices.
 scheduled_tasks_report_error_only = On
 
-; [LUMERA] Probability Gate, tipe data integer untuk mt_rand
-; untuk menghindari serangan bot yang mengakibatkan database overload request
-; Default: 100 (Artinya hanya 1 dari 100 request yang akan memicu cek database)
-; acron_throttle = 100
-
 ; Short and long date formats
 date_format_trunc = "%m-%d"
 date_format_short = "%Y-%m-%d"
@@ -201,14 +196,14 @@ memcache_port = 11211
 ; specified in the web_cache_hours option. This will cut down on server
 ; overhead for many requests.
 ;
-; Wizdam Note: Web cache stores full HTML pages (wc-*.html), while Object cache
+; Wizdam Note: Web cache stores full HTML pages (wize-*.html), while Object cache
 ; stores database query results (fc-*.wiz). Both can run simultaneously.
 ;
 ; When using web_cache, configure a tool to periodically clear out cache files
 ; such as CRON. For example, configure it to run the following command:
 ;
 ; 1. To clean old HTML cache (Web Cache):
-; find .../wizdam/cache -maxdepth 1 -name wc-\*.html -mtime +1 -exec rm "{}" ";"
+; find .../wizdam/cache -maxdepth 1 -name wize-\*.html -mtime +1 -exec rm "{}" ";"
 ;
 ; 2. To clean old Data cache (Object Cache .wiz):
 ; find .../wizdam/cache -maxdepth 1 -name fc-\*.wiz -mtime +30 -exec rm "{}" ";"
@@ -260,9 +255,9 @@ files_dir = files
 ; Path to the directory to store public uploaded files
 ; (This directory should be web-accessible and the specified path
 ; should be relative to the base ScholarWizdam directory)
-; Windows users should use forward slashes
-; public_files_dir = public
-public_files_dir = storage/uploads
+; Windows users should use forward slashes.
+; public_files_dir = storage/uploads
+public_files_dir = public
 
 ; Permissions mask for created files and directories
 umask = 0022

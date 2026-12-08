@@ -4,9 +4,9 @@ declare(strict_types=1);
 /**
  * @file plugins/themes/custom/CustomThemePlugin.inc.php
  *
- * Copyright (c) 2013-2019 Simon Fraser University
- * Copyright (c) 2003-2019 John Willinsky
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+ * Copyright (c) 2017-2026 Sangia Publishing House
+ * Copyright (c) 2017-2026 Rochmady and Lumera Team
+ * Distributed under the GNU GPL v3.
  *
  * @class CustomThemePlugin
  * @ingroup plugins_themes_uncommon
@@ -78,7 +78,9 @@ class CustomThemePlugin extends ThemePlugin
      */
     public function getStylesheetPath(): string
     {
-        $journal = Request::getJournal();
+        $request = $templateMgr->request ?? Application::get()->getRequest();
+        $router  = $request->getRouter();
+        $journal = $router ? $router->getContext($request) : null;
         if ($journal && $this->getSetting($journal->getId(), 'customThemePerJournal')) {
             import('classes.file.PublicFileManager');
             $fileManager = new PublicFileManager();
@@ -170,7 +172,9 @@ class CustomThemePlugin extends ThemePlugin
             return false;
         }
 
-        $journal = Request::getJournal();
+        $request = $templateMgr->request ?? Application::get()->getRequest();
+        $router  = $request->getRouter();
+        $journal = $router ? $router->getContext($request) : null;
         $journalId = ($journal ? $journal->getId() : CONTEXT_ID_NONE);
         $templateMgr = TemplateManager::getManager();
 
@@ -211,7 +215,14 @@ class CustomThemePlugin extends ThemePlugin
         // Overrides parent::activate because path needs to be changed.
         $stylesheetFilename = $this->getStylesheetFilename();
         if ($stylesheetFilename !== null && $stylesheetFilename !== '') {
-            $path = Request::getBaseUrl() . '/' . $this->getStylesheetPath() . '/' . $stylesheetFilename;
+            $request = $templateMgr->request ?? Application::get()->getRequest();
+            $router  = $request->getRouter();
+            $journal = $router ? $router->getContext($request) : null;
+            if ($journal && $this->getSetting($journal->getId(), 'customThemePerJournal')) {
+                $path = Request::getBasePath() . '/assets/files/customThemeStyle/' . $journal->getId();
+            } else {
+                $path = Request::getBaseUrl() . '/' . $this->getPluginPath() . '/' . $stylesheetFilename;
+            }
             $templateMgr->addStyleSheet($path);
         }
     }

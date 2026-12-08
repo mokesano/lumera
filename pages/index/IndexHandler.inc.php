@@ -103,9 +103,7 @@ class IndexHandler extends Handler {
             }
         }
 
-        // Satu-satunya sumber kebenaran: apakah jurnal INI (via journal ID,
-        // BUKAN via $requestedPage atau state lain apa pun) memang di-set
-        // untuk disembunyikan breadcrumb homepage-nya -- atau wildcard aktif.
+        // Sembunyikan breadcrumb homepage-nya -- atau wildcard aktif.
         $isBreadcrumbHiddenJournal = $hideAllJournals || in_array((string) $journalId, $hiddenIds, true);
         $templateMgr->assign('isBreadcrumbHiddenJournal', $isBreadcrumbHiddenJournal);
 
@@ -146,7 +144,6 @@ class IndexHandler extends Handler {
             }
             $templateMgr->assign('pageCrumbTitle', null);
 
-            // FIX: Kalkulasi total artikel untuk validasi Homepage ---
             $publishedArticles = $templateMgr->getTemplateVars('publishedArticles');
             $homepageArticleCount = 0;
             
@@ -160,6 +157,10 @@ class IndexHandler extends Handler {
             $templateMgr->assign('homepageArticleCount', $homepageArticleCount);
         }
 
+        // [LUMERA] Section pengumuman beranda hanya tampil bila fitur aktif DAN
+        // minimal ada 1 pengumuman yang tayang (belum kedaluwarsa).
+        $hasHomepageAnnouncements = false;
+
         $enableAnnouncements = (bool) $journal->getSetting('enableAnnouncements');
         if ($enableAnnouncements) {
             $enableAnnouncementsHomepage = (bool) $journal->getSetting('enableAnnouncementsHomepage');
@@ -172,10 +173,13 @@ class IndexHandler extends Handler {
                     $announcements = $announcementDao->getNumAnnouncementsNotExpiredByAssocId(ASSOC_TYPE_JOURNAL, (int) $journal->getId(), $numAnnouncementsHomepage);
                     $templateMgr->assign('announcements', $announcements);
                     $templateMgr->assign('enableAnnouncementsHomepage', $enableAnnouncementsHomepage);
+                    $hasHomepageAnnouncements = !$announcements->wasEmpty();
                 }
             }
         }
-        
+
+        $templateMgr->assign('hasHomepageAnnouncements', $hasHomepageAnnouncements);
+
         // [LUMERA] Editor Staff ---
         import('lib.pkp.classes.core.EditorialStaff');
         $maxStaffToShow = (int) Config::getVar('lumera', 'max_staff_show');
@@ -204,10 +208,6 @@ class IndexHandler extends Handler {
             }
             $templateMgr->assign('statsError', 'Gagal memuat statistik jurnal.');
         }
-        // [FIX] Sebelumnya assign 'statsJsonPath' (URL ke journal_{id}_stats.json.gz
-        // untuk di-fetch() browser) -- workaround era query N+1 lambat, sudah
-        // tidak relevan. $journalStats sudah dihitung cepat di atas; kirim
-        // langsung sebagai JSON inline bersama halaman.
         $templateMgr->assign('journalStatsJson', isset($journalStats) && is_array($journalStats) && !isset($journalStats['error'])
             ? json_encode($journalStats, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
             : 'null');

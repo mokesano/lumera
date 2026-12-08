@@ -111,11 +111,14 @@ class UsageStatsLoader extends FileLoader {
      * @param array $args
      */
     public function UsageStatsLoader($args = []) {
-        trigger_error(
-            "Class '" . get_class($this) . "' uses deprecated constructor parent::UsageStatsLoader(). Please refactor to use parent::__construct().",
-            E_USER_DEPRECATED
-        );
-        self::__construct($args);
+        if (Config::getVar('debug', 'deprecation_warnings')) {
+            trigger_error(
+                "Class '" . get_class($this) . "' uses deprecated constructor parent::UsageStatsLoader(). Please refactor to use parent::__construct().",
+                E_USER_DEPRECATED
+            );
+        }
+        $args = func_get_args();
+        call_user_func_array([$this, '__construct'], $args);
     }
 
     /**
@@ -189,6 +192,11 @@ class UsageStatsLoader extends FileLoader {
 
         $lastInsertedEntries = [];
         $lineNumber = 0;
+        // [LUMERA] Hitung baris valid/tidak valid.
+        $validLines = 0;
+        $invalidLines = 0;
+        $invalidLineNumbers = [];
+        $recoveredLines = 0;
 
         while (!feof($fhandle)) {
             $lineNumber++;
@@ -200,10 +208,22 @@ class UsageStatsLoader extends FileLoader {
             
             $entryData = $this->_getDataFromLogEntry($line);
             if (!$this->_isLogEntryValid($entryData, $lineNumber)) {
-                $errorMsg = __('plugins.generic.usageStats.invalidLogEntry', ['file' => $filePath, 'lineNumber' => $lineNumber]);
-                fclose($fhandle);
-                return false;
+                // [LUMERA] Coba pulihkan entri yang tertempel itu.
+                $recoveredLine = $this->_recoverGluedLogEntry($line);
+                $recoveredData = $recoveredLine !== null ? $this->_getDataFromLogEntry($recoveredLine) : [];
+                if ($recoveredLine !== null && $this->_isLogEntryValid($recoveredData, $lineNumber)) {
+                    $entryData = $recoveredData;
+                    $recoveredLines++;
+                } else {
+                    // Lewati baris rusak, lanjutkan baris berikutnya.
+                    $invalidLines++;
+                    if (count($invalidLineNumbers) < 10) {
+                        $invalidLineNumbers[] = $lineNumber;
+                    }
+                    continue;
+                }
             }
+            $validLines++;
 
             if ($entryData['url'] === '*') {
                 continue; // Apache internal
@@ -266,6 +286,26 @@ class UsageStatsLoader extends FileLoader {
         }
 
         fclose($fhandle);
+        if ($recoveredLines > 0) {
+            $this->addExecutionLogEntry(
+                sprintf('[LUMERA] Recovered %d log entr%s glued to a truncated line in %s.',
+                    $recoveredLines, $recoveredLines === 1 ? 'y' : 'ies', $filePath),
+                SCHEDULED_TASK_MESSAGE_TYPE_NOTICE
+            );
+        }
+        if ($invalidLines > 0) {
+            $lineList = implode(', ', $invalidLineNumbers) . ($invalidLines > count($invalidLineNumbers) ? ', ...' : '');
+            if ($validLines === 0 || $invalidLines > $validLines) {
+                $statsDao->deleteByLoadId($loadId);
+                $errorMsg = __('plugins.generic.usageStats.invalidLogEntry', ['file' => $filePath, 'lineNumber' => $lineList]);
+                return false;
+            }
+            $this->addExecutionLogEntry(
+                sprintf('[LUMERA] Skipped %d invalid line(s) out of %d in %s (line: %s). The remaining entries were processed.',
+                    $invalidLines, $invalidLines + $validLines, $filePath, $lineList),
+                SCHEDULED_TASK_MESSAGE_TYPE_WARNING
+            );
+        }
         
         $loadResult = $this->_loadData($loadId, $errorMsg);
         
@@ -317,6 +357,27 @@ class UsageStatsLoader extends FileLoader {
     //
     // Private helper methods.
     //
+    /**
+     * Recover a log entry that may have been glued 
+     * to the previous line due to truncation.
+     * @param string $line
+     * @return string|null
+     */
+    protected function _recoverGluedLogEntry($line) {
+        if (!preg_match_all('/"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"/', $line, $matches, PREG_OFFSET_CAPTURE)
+            || count($matches[0]) < 2) {
+            return null;
+        }
+        $last = end($matches[0]);
+        $position = (int) $last[1];
+        $prefix = substr($line, 0, $position);
+        $ipPattern = '((?:\d{1,3}\.){3}\d{1,3}|[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7})';
+        if (!preg_match('/' . $ipPattern . ' (\S+) (\S+) $/', $prefix, $m)) {
+            return null;
+        }
+        return $m[1] . ' ' . $m[2] . ' ' . $m[3] . ' ' . substr($line, $position);
+    }
+
     /**
      * Validate a access log entry.
      * @param array $entry
@@ -669,8 +730,11 @@ class UsageStatsLoader extends FileLoader {
         }
 
         if (empty($records)) {
-            $errorMsg = __('plugins.generic.usageStats.noParsedRecords', ['loadId' => $loadId]);
-            return false;
+            $this->addExecutionLogEntry(
+                __('plugins.generic.usageStats.noParsedRecords', ['loadId' => $loadId]),
+                SCHEDULED_TASK_MESSAGE_TYPE_NOTICE
+            );
+            return true;
         }
 
         $metricsDao->purgeLoadBatch($loadId);

@@ -261,6 +261,25 @@ class DepositPackage {
     }
     
     /**
+     * Create a temporary file.
+     * @param string $prefix
+     * @return string|null Path file, or null.
+     */
+    protected function _createTempFile($prefix) {
+        $candidates = [$this->getDepositDir(), sys_get_temp_dir()];
+        foreach ($candidates as $dir) {
+            if (!is_string($dir) || $dir === '' || !is_dir($dir) || !is_writable($dir)) {
+                continue;
+            }
+            $path = @tempnam($dir, $prefix);
+            if (is_string($path) && $path !== '') {
+                return $path;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Create a package containing the serialized deposit objects. 
      * If the bagit library fails to load, null will be returned.
      * @return string|null The full path of the created zip archive
@@ -292,8 +311,22 @@ class DepositPackage {
         // Set up folder and file locations
         $bagDir = $this->getDepositDir() . DIRECTORY_SEPARATOR . $this->_deposit->getUUID();
         $packageFile = $this->getPackageFilePath();
-        $exportFile = tempnam(sys_get_temp_dir(), 'ojs-pln-export-');
-        $termsFile = tempnam(sys_get_temp_dir(), 'ojs-pln-terms-');
+        // [LUMERA FIX] File sementara dibuat di folder kerja deposit
+        // (files_dir/pln/<UUID>, sudah dibuat oleh packageDeposit()), BUKAN
+        // di sys_get_temp_dir(). Di hosting, /tmp bisa tidak bisa ditulis
+        // (open_basedir/CageFS/kuota) sehingga tempnam() mengembalikan
+        // false. Nilai false itu dulu diteruskan ke exportIssue() --
+        // yang menganggapnya "tanpa file" dan mencetak XML ke output
+        // (warning "headers already sent") -- lalu DOMDocument::save(false)
+        // melempar TypeError dan task gagal setiap kali Acron berjalan.
+        $exportFile = $this->_createTempFile('ojs-pln-export-');
+        $termsFile = $this->_createTempFile('ojs-pln-terms-');
+        if ($exportFile === null || $termsFile === null) {
+            $this->_logMessage('[LUMERA] PLN: tidak dapat membuat file sementara di ' . $this->getDepositDir() . ' maupun ' . sys_get_temp_dir() . '. Periksa izin tulis dan kuota disk.');
+            if ($exportFile !== null) @unlink($exportFile);
+            if ($termsFile !== null) @unlink($termsFile);
+            return null;
+        }
         
         $bag = new BagIt($bagDir);
         
@@ -330,6 +363,13 @@ class DepositPackage {
                 $depositObject = $depositObjects->next();
                 if ($depositObject) {
                     $issue = $issueDao->getIssueByBestIssueId((string) $depositObject->getObjectId(), (int) $journal->getId());
+                    // [LUMERA FIX] Terbitan bisa sudah dihapus.
+                    if (!$issue) {
+                        $this->_logMessage(__('plugins.generic.pln.error.depositor.export.issue.error'));
+                        @unlink($exportFile);
+                        @unlink($termsFile);
+                        return null;
+                    }
                     
                     // Export the issue
                     if ($exportPlugin && $exportPlugin->exportIssue($journal, $issue, $exportFile) !== true) {
@@ -361,7 +401,12 @@ class DepositPackage {
 
         $entry->appendChild($pkpTermsOfUse);
         $termsXml->appendChild($entry);
-        $termsXml->save($termsFile);
+        if ($termsXml->save($termsFile) === false) {
+            $this->_logMessage('[LUMERA] PLN: gagal menulis ' . $termsFile);
+            @unlink($exportFile);
+            @unlink($termsFile);
+            return null;
+        }
 
         // Add the exported content to the bag
         $bag->addFile($exportFile, $this->_deposit->getObjectType() . $this->_deposit->getUUID() . '.xml');

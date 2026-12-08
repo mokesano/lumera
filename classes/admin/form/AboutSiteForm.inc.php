@@ -43,7 +43,7 @@ class AboutSiteForm extends Form {
             function ($color) { return empty($color) || preg_match('/^#[0-9A-Fa-f]{6}$/', $color); }
         ));
 
-        // [WIZDAM] DOI Kebijakan Crossmark -- OPSIONAL (Crossmark aktivasi
+        // DOI Kebijakan Crossmark -- OPSIONAL (Crossmark aktivasi
         // bersifat opt-in, tidak wajib untuk registrasi DOI dasar berjalan),
         // tapi kalau diisi, HARUS berupa DOI lengkap yang valid (bukan
         // cuma prefix seperti doi_prefix di doiSettings.tpl) -- pola
@@ -92,22 +92,13 @@ class AboutSiteForm extends Form {
             $this->setData('publisherColorSecondary', $site->getSetting('publisherColorSecondary') ?? '#28a745');
             $this->setData('publisherLogo', $site->getSetting('publisherLogo') ?? null);
 
-            // [WIZDAM] Teks kebijakan pembaruan Crossmark -- MULTIBAHASA,
-            // pola PERSIS sama dengan publisherMission/History/dst di
-            // atas (disimpan lewat SiteSettingsDAO langsung, BUKAN lewat
-            // DoiCredentialService seperti crossmarkPolicyDoi di bawah --
-            // ini konten halaman publik /about/crossmarkPolicy, bukan
-            // kredensial API Crossref).
+            // Kebijakan pembaruan Crossmark -- MULTIBAHASA --
+            // ini konten halaman publik /about/crossmarkPolicy
             $this->setData('crossmarkPolicyText', $site->getSetting('crossmarkPolicyText') ?? []);
         }
 
-        // [WIZDAM] Dibaca dari DoiCredentialService (site setting
-        // wizdam_doi_crossmark_policy_doi) -- BUKAN dari $site->getSetting()
-        // langsung seperti field lain di atas. Ini SATU-SATUNYA sumber
-        // kebenaran untuk nilai ini, dipakai juga oleh
-        // CrossRefExportDom::_generateCrossmarkDom() saat membentuk XML
-        // deposit -- menghindari duplikasi nama key antara form ini dan
-        // DoiCredentialService.
+        // Dibaca dari DoiCredentialService (site setting
+        // wizdam_doi_crossmark_policy_doi)
         $this->setData('crossmarkPolicyDoi', $this->doiCredentials->getCrossmarkPolicyDoi());
     }
 
@@ -151,14 +142,13 @@ class AboutSiteForm extends Form {
         $fileManager = new PublicFileManager();
 
         $type = $fileManager->getUploadedFileType('publisherLogo');
-        if (!$type) return true; // Tidak ada file diunggah -- bukan error, cuma dilewati.
+        if (!$type) return true;
 
         $extension = $fileManager->getImageExtension($type);
         if (!$extension) return false;
 
         $uploadName = 'publisher-logo-' . time() . $extension;
 
-        // Hapus logo lama supaya tidak menumpuk file yatim
         $request = Application::get()->getRequest();
         $site = $request->getSite();
         $oldLogo = $site ? $site->getSetting('publisherLogo') : null;
@@ -204,8 +194,6 @@ class AboutSiteForm extends Form {
         $siteSettingsDao->updateSetting('publisherHistory', $this->getData('publisherHistory'), null, true);
         $siteSettingsDao->updateSetting('publisherLeaderships', $this->getData('publisherLeaderships'), null, true);
         $siteSettingsDao->updateSetting('publisherAwards', $this->getData('publisherAwards'), null, true);
-
-        // [BARU]
         $siteSettingsDao->updateSetting('publisherName', $this->getData('publisherName'), 'string', false);
 
         $this->_syncPublisherInstitutionToOwnershipJournals($this->getData('publisherName'));
@@ -216,23 +204,12 @@ class AboutSiteForm extends Form {
         $siteSettingsDao->updateSetting('publisherColorPrimary', $this->getData('publisherColorPrimary'), 'string', false);
         $siteSettingsDao->updateSetting('publisherColorSecondary', $this->getData('publisherColorSecondary'), 'string', false);
 
-        // Logo HANYA ditulis kalau memang ada unggahan baru (setData sudah
-        // dipanggil oleh uploadPublisherLogo() sebelum execute() ini jalan).
         if ($this->getData('publisherLogo') !== null) {
             $siteSettingsDao->updateSetting('publisherLogo', $this->getData('publisherLogo'), 'object', false);
         }
 
-        // [WIZDAM] Teks kebijakan Crossmark -- multibahasa, pola sama
-        // seperti publisherMission/History di atas.
         $siteSettingsDao->updateSetting('crossmarkPolicyText', $this->getData('crossmarkPolicyText'), null, true);
 
-        // [WIZDAM] Disimpan lewat DoiCredentialService (bukan
-        // $siteSettingsDao langsung seperti field lain di atas) --
-        // supaya nama key PERSIS sama dengan yang dibaca
-        // CrossRefExportDom::_generateCrossmarkDom() lewat
-        // getCrossmarkPolicyDoi(). trim() dulu -- string kosong (belum
-        // diisi) valid, berarti Crossmark tetap tidak aktif untuk
-        // deposit sampai nilai ini diisi.
         $this->doiCredentials->updateSetting('crossmark_policy_doi', trim((string) $this->getData('crossmarkPolicyDoi')), 'string');
         
         return true;

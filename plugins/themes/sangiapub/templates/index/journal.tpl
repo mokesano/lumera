@@ -97,8 +97,8 @@
 
 {** include file="common/featured/mostCitedArticles.tpl" **}
 
-{if $enableAnnouncementsHomepage}
-{* Display announcements *}
+{if $enableAnnouncementsHomepage && $hasHomepageAnnouncements}
+{* Display announcements: hanya jika fitur aktif dan minimal 1 pengumuman tayang *}
 	<section class="live-area-wrapper u-mb-32">
 		<div class="live-area">
 			<section class="row raw">
@@ -480,7 +480,7 @@
 </div>{* END tag class journal-page *}
 
 <div class="editors-socialMedia">
-	<section class="live-area-wrapper {if $issue && $currentJournal->getSetting('publishingMode') != $smarty.const.PUBLISHING_MODE_NONE}cms-highlight-2{else}{if $enableAnnouncementsHomepage}{else}cms-highlight{/if}{/if}">
+	<section class="live-area-wrapper {if $issue && $currentJournal->getSetting('publishingMode') != $smarty.const.PUBLISHING_MODE_NONE}cms-highlight-2{elseif !$hasHomepageAnnouncements}cms-highlight{/if}">
 		<div class="live-area">
 		  	<div class="row raw">
 		  		<div class="column medium-12">

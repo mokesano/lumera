@@ -311,9 +311,23 @@ class ExternalFeedPlugin extends GenericPlugin {
 
             if (!empty($processedFeeds)) {
                 $templateManager = $args[0];
+                // [FIX] SEBELUMNYA: getBaseUrl() . '/' . getStyleSheetFile()
+                // -- kalau custom stylesheet ada, itu path FILESYSTEM
+                // (storage/uploads/journals/{id}/...) ditempel jadi URL,
+                // salah. SEKARANG: kalau custom stylesheet ADA, pakai URL
+                // semantik opaque AssetFileRouter; kalau TIDAK (fallback ke
+                // default plugin), tetap dilayani langsung (default.css
+                // adalah aset statis plugin sungguhan, bukan upload jurnal).
+                $journalForStyle = $request->getJournal();
+                $hasCustomStyleSheet = $journalForStyle && is_array(
+                    $this->getSetting((int) $journalForStyle->getId(), 'externalFeedStyleSheet')
+                );
+                $styleSheetUrl = $hasCustomStyleSheet
+                    ? $request->getBasePath() . '/assets/files/externalFeedStyle/' . $journalForStyle->getId()
+                    : $request->getBaseUrl() . '/' . $this->getDefaultStyleSheetFile();
                 $templateManager->addStyleSheet(
                     'externalFeedHomepageCss',
-                    $request->getBaseUrl() . '/' . $this->getStyleSheetFile()
+                    $styleSheetUrl
                 );
                 $templateManager->assign('processedExternalFeeds', $processedFeeds);
                 $templateManager->assign('externalFeedSectionId', $sectionIdSlug);

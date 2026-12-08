@@ -277,7 +277,10 @@ class NativeImportExportPlugin extends ImportExportPlugin {
         $issueNode = NativeExportDom::generateIssueDom($doc, $journal, $issue);
         XMLCustomWriter::appendChild($doc, $issueNode);
 
-        if (!empty($outputFile)) {
+        if ($outputFile !== null) {
+            if (!is_string($outputFile) || $outputFile === '') {
+                return false;
+            }
             if (($h = fopen($outputFile, 'wb')) === false) {
                 return false;
             }
@@ -307,7 +310,10 @@ class NativeImportExportPlugin extends ImportExportPlugin {
         $articleNode = NativeExportDom::generateArticleDom($doc, $journal, $issue, $section, $article);
         XMLCustomWriter::appendChild($doc, $articleNode);
 
-        if (!empty($outputFile)) {
+        if ($outputFile !== null) {
+            if (!is_string($outputFile) || $outputFile === '') {
+                return false;
+            }
             if (($h = fopen($outputFile, 'w')) === false) {
                 return false;
             }
@@ -340,7 +346,10 @@ class NativeImportExportPlugin extends ImportExportPlugin {
             XMLCustomWriter::appendChild($issuesNode, $issueNode);
         }
 
-        if (!empty($outputFile)) {
+        if ($outputFile !== null) {
+            if (!is_string($outputFile) || $outputFile === '') {
+                return false;
+            }
             if (($h = fopen($outputFile, 'w')) === false) {
                 return false;
             }
@@ -376,7 +385,10 @@ class NativeImportExportPlugin extends ImportExportPlugin {
             XMLCustomWriter::appendChild($articlesNode, $articleNode);
         }
 
-        if (!empty($outputFile)) {
+        if ($outputFile !== null) {
+            if (!is_string($outputFile) || $outputFile === '') {
+                return false;
+            }
             if (($h = fopen($outputFile, 'w')) === false) {
                 return false;
             }

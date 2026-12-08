@@ -530,7 +530,9 @@ class TinyMCEPlugin extends GenericPlugin {
      * @return bool
      */
     public function isMCEInstalled(): bool {
-        return file_exists(str_replace('/', DIRECTORY_SEPARATOR, TINYMCE_JS_PATH) . DIRECTORY_SEPARATOR . 'tiny_mce.js');
+        import('lib.pkp.classes.core.Core');
+        $absolutePath = Core::getBaseDir() . '/' . str_replace('/', DIRECTORY_SEPARATOR, TINYMCE_JS_PATH) . DIRECTORY_SEPARATOR . 'tiny_mce.js';
+        return file_exists($absolutePath);
     }
 
     /**

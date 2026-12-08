@@ -180,4 +180,4 @@
 						<h3 class="sub-heading">{$pageSubtitleTranslated}</h3>
 					{/if}
 
-					<div id="content" class="sangia-user sangia-admin sangia-content article">
+					<div id="content" class="sangia-user sangia-admin article">

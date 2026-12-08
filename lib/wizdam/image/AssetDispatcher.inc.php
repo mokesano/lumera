@@ -60,7 +60,7 @@ class AssetDispatcher {
 
         $normalized = '/' . ltrim($pathInfo, '/');
 
-        // 1. Skema BARU (semantik/opaque) -- didelegasikan ke AssetImageRouter.
+        // 1. Skema BARU (semantik/opaque, GAMBAR) -- didelegasikan ke AssetImageRouter.
         if (strpos($normalized, '/assets/images/') === 0) {
             import('lib.wizdam.image.AssetImageRouter');
             $router = new AssetImageRouter();
@@ -75,13 +75,210 @@ class AssetDispatcher {
             return false;
         }
 
+        // 1b. Skema BARU (semantik/opaque, FILE NON-GAMBAR) -- didelegasikan
+        // ke AssetFileRouter (pola identik AssetImageRouter, untuk
+        // stylesheet kustom jurnal/plugin).
+        if (strpos($normalized, '/assets/files/') === 0) {
+            import('lib.wizdam.image.AssetFileRouter');
+            $router = new AssetFileRouter();
+            $requestUri = $_SERVER['REQUEST_URI'] ?? $normalized;
+            if ($router->route($requestUri)) {
+                return true;
+            }
+            return false;
+        }
+
         // 2. Skema LAMA (kompatibilitas) -- /public/site/... atau /public/journals/{id}/...
         if (preg_match('#^/public/(.+)$#', $normalized, $m)) {
+            self::_trackLegacyUsage($normalized);
             self::_serveLegacyPublicFile($m[1]);
             return true; // _serveLegacyPublicFile() selalu exit() di semua jalurnya.
         }
 
+        // 3. Bundel vendor TinyMCE -- HANYA aset statis (css/js/img/font)
+        // yang diterbitkan ke public/ ON-DEMAND (persis pola AssetImageRouter:
+        // baca sekali, terbitkan salinan, request berikutnya langsung baca
+        // dari salinan itu). Kode PHP-nya (framework CodeIgniter vendor +
+        // integrateApp.php) TETAP di lib/pkp/lib/tinymce/ -- TIDAK PERNAH
+        // diterbitkan/dipindah ke public/.
+        //
+        // [FIX] SEBELUMNYA diterbitkan ke public/lib/pkp/lib/tinymce/{path
+        // yang sama} -- MASIH MEMBAWA seluruh struktur direktori lama ke
+        // dalam public/ (persis yang DILARANG: "kalau masih membawa
+        // struktur lama, ini bukan solusi perbaikan, cuma pemindahan").
+        // SEKARANG diterbitkan FLAT ke public/{css|js|img|fonts}/, nama
+        // file diberi sufiks hash dari path ASLI (bukan konten) supaya
+        // dua file dengan nama sama di folder vendor berbeda tidak saling
+        // menimpa, dan supaya path yang sama SELALU menghasilkan nama
+        // terbit yang sama (idempotent, tidak perlu tabel pemetaan).
+        // Permintaan ke URL LAMA tetap dilayani lewat PHP (readfile) --
+        // itu memang konsekuensinya kalau publish-nya flat (Apache tidak
+        // akan pernah menemukan file itu langsung di path lama), tapi
+        // sudah sesuai desain: link lama di template tidak perlu diubah,
+        // browser cache (immutable, 1 tahun) yang menanggung beban
+        // performanya, bukan Apache static-serve.
+        if (preg_match('#^/lib/pkp/lib/tinymce/(.+\.(?:js|css|gif|jpe?g|png|svg|woff2?|ttf|eot))$#i', $normalized, $m)) {
+            self::_serveTinyMceStaticAsset($m[1]);
+            return true;
+        }
+
         return false;
+    }
+
+    /**
+     * [ARSITEKTUR] Menerbitkan SATU file statis (js/css/gambar/font) dari
+     * bundel vendor TinyMCE ke lokasi FLAT di public/ (public/js/,
+     * public/css/, public/img/, atau public/fonts/ -- TANPA membawa
+     * struktur direktori lama lib/pkp/lib/tinymce/...), lalu menyajikannya.
+     * Diterbitkan sekali saat pertama diminta (atau ulang kalau source
+     * berubah, dicek lewat mtime); request LAMA (URL vendor asli) selalu
+     * tetap lewat PHP -- lihat catatan di pemanggil.
+     *
+     * @param string $relativePath Path relatif SETELAH "lib/pkp/lib/tinymce/", mis. "jscripts/tiny_mce/tiny_mce.js".
+     */
+    private static function _serveTinyMceStaticAsset(string $relativePath): void {
+        $relativePath = str_replace('\\', '/', $relativePath);
+        $segments = array_filter(
+            explode('/', $relativePath),
+            fn(string $s): bool => $s !== '' && $s !== '.' && $s !== '..'
+        );
+        if (empty($segments)) {
+            self::_notFound();
+        }
+        $relativePath = implode('/', $segments);
+
+        $sourcePath = Core::getBaseDir() . '/lib/pkp/lib/tinymce/' . $relativePath;
+        $realSource = realpath($sourcePath);
+        $realBundleRoot = realpath(Core::getBaseDir() . '/lib/pkp/lib/tinymce');
+        if ($realBundleRoot === false || $realSource === false || strpos($realSource, $realBundleRoot) !== 0) {
+            self::_notFound();
+        }
+        if (!is_file($realSource)) {
+            self::_notFound();
+        }
+
+        $ext = strtolower((string) pathinfo($relativePath, PATHINFO_EXTENSION));
+        $subDir = match ($ext) {
+            'js' => 'js',
+            'css' => 'css',
+            'woff', 'woff2', 'ttf', 'eot' => 'fonts',
+            default => 'img', // gif/jpe?g/png/svg
+        };
+        $baseName = pathinfo($relativePath, PATHINFO_FILENAME);
+        // Hash dari PATH ASLI (bukan konten) -- deterministik & idempotent:
+        // path yang sama selalu hasilkan nama terbit yang sama, tanpa
+        // perlu tabel pemetaan terpisah, dan aman dari tabrakan nama antar
+        // subfolder vendor yang berbeda (mis. dua "editor_plugin.js" di
+        // plugin TinyMCE yang beda).
+        $pathHash = substr(md5($relativePath), 0, 10);
+        $targetName = $baseName . '-' . $pathHash . '.' . $ext;
+        $targetPath = Core::getBaseDir() . '/public/' . $subDir . '/' . $targetName;
+
+        if (!file_exists($targetPath) || filemtime($targetPath) < filemtime($realSource)) {
+            $targetDir = dirname($targetPath);
+            if (!is_dir($targetDir)) {
+                @mkdir($targetDir, 0755, true);
+            }
+            @copy($realSource, $targetPath);
+        }
+
+        self::_streamFile(file_exists($targetPath) ? $targetPath : $realSource);
+    }
+
+    /**
+     * [ARSITEKTUR] Pelacakan pemanggilan URL lama -- poin panduan migrasi:
+     * kode BACKEND tetap melayani pola lama (tidak memaksa migrasi
+     * serentak), TAPI setiap kali pola lama itu dipakai, dicatat --
+     * supaya pengembang/admin tahu berapa banyak & di mana saja yang masih
+     * perlu diubah ke pola baru (/assets/images/... atau /assets/files/...),
+     * sampai akhirnya pola lama ini benar-benar tidak dibutuhkan lagi.
+     *
+     * Counter disimpan per KATEGORI (bukan per file individual, supaya
+     * tidak tumbuh tanpa batas) -- 'site' atau 'journals'. Kalau sudah
+     * lebih dari 24 jam sejak notifikasi terakhir, kirim notifikasi
+     * peringatan ke semua Site Admin berisi jumlah pemanggilan lama sejak
+     * notifikasi sebelumnya, lalu counter direset untuk periode berikutnya.
+     *
+     * @param string $normalizedPath Path yang diminta, mis. "/public/journals/2/cover.jpg".
+     */
+    private static function _trackLegacyUsage(string $normalizedPath): void {
+        $category = (strpos($normalizedPath, '/public/site/') === 0) ? 'site' : 'journals';
+        $logFile = Core::getBaseDir() . '/cache/t_wizdam/legacy_asset_usage.json';
+        $logDir = dirname($logFile);
+
+        try {
+            if (!is_dir($logDir)) {
+                @mkdir($logDir, 0755, true);
+            }
+
+            $data = ['counts' => [], 'lastNotifiedAt' => 0, 'exampleByCategory' => []];
+            if (file_exists($logFile)) {
+                $raw = @file_get_contents($logFile);
+                $decoded = $raw !== false ? json_decode($raw, true) : null;
+                if (is_array($decoded)) {
+                    $data = array_merge($data, $decoded);
+                }
+            }
+
+            $data['counts'][$category] = ($data['counts'][$category] ?? 0) + 1;
+            $data['exampleByCategory'][$category] = $normalizedPath;
+
+            $needsNotify = (time() - (int) $data['lastNotifiedAt']) > 86400; // 24 jam
+
+            if ($needsNotify) {
+                self::_notifySiteAdminsOfLegacyUsage($data['counts'], $data['exampleByCategory']);
+                $data['lastNotifiedAt'] = time();
+                $data['counts'] = []; // Reset periode -- notifikasi berikutnya hitung dari nol lagi.
+            }
+
+            @file_put_contents($logFile, json_encode($data), LOCK_EX);
+        } catch (Exception $e) {
+            // Pelacakan ini murni informasional -- kegagalannya TIDAK BOLEH
+            // menghentikan penyajian file yang sesungguhnya diminta.
+        }
+    }
+
+    /**
+     * Kirim notifikasi ke seluruh Site Admin berisi ringkasan jumlah
+     * pemanggilan URL lama sejak notifikasi sebelumnya -- panduan bagi
+     * Journal Manager/Site Admin (dan pengembang) untuk tahu template mana
+     * saja yang masih perlu diperbarui ke pola URL baru.
+     *
+     * @param array $counts ['site' => N, 'journals' => N]
+     * @param array $examples ['site' => '/public/site/...', 'journals' => '/public/journals/2/...']
+     */
+    private static function _notifySiteAdminsOfLegacyUsage(array $counts, array $examples): void {
+        $total = array_sum($counts);
+        if ($total === 0) {
+            return;
+        }
+
+        try {
+            import('lib.pkp.classes.notification.NotificationManager');
+            import('classes.security.RoleDAO');
+            /** @var RoleDAO $roleDao */
+            $roleDao = DAORegistry::getDAO('RoleDAO');
+            $siteAdmins = $roleDao->getUsersByRoleId(ROLE_ID_SITE_ADMIN);
+
+            $notificationManager = new NotificationManager();
+            $params = [
+                'legacyAssetTotal' => $total,
+                'legacyAssetSiteCount' => $counts['site'] ?? 0,
+                'legacyAssetJournalsCount' => $counts['journals'] ?? 0,
+                'legacyAssetExample' => $examples['journals'] ?? ($examples['site'] ?? ''),
+            ];
+
+            while ($admin = $siteAdmins->next()) {
+                $notificationManager->createTrivialNotification(
+                    $admin->getId(),
+                    NOTIFICATION_TYPE_WARNING,
+                    $params
+                );
+            }
+        } catch (Exception $e) {
+            // Kegagalan kirim notifikasi TIDAK BOLEH menghentikan penyajian
+            // file yang sesungguhnya diminta -- ini murni informasional.
+        }
     }
 
     /**

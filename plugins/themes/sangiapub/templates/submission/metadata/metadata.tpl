@@ -1,9 +1,9 @@
 {**
  * templates/submission/metadata/metadata.tpl
  *
- * Copyright (c) 2013-2015 Simon Fraser University Library
- * Copyright (c) 2003-2015 John Willinsky
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+ * Copyright (c) 2017-2026 Sangia Publishing House
+ * Copyright (c) 2017-2026 Rochmady and Lumera Team
+ * Distributed under the GNU GPL v3.
  *
  * Subtemplate defining the submission metadata table. Non-form implementation.
  *}
@@ -13,6 +13,25 @@
 		<p><a href="{url op="viewMetadata" path=$submission->getId()}" class="action">{translate key="submission.editMetadata"}</a></p>
 		{call_hook name="Templates::Submission::Metadata::Metadata::AdditionalEditItems"}
 	{/if}
+
+	<div id="titleAndAbstract" class="block">
+		<h4>{translate key="submission.titleAndAbstract"}</h4>
+
+		<table width="100%" class="data">
+			<tr valign="top">
+				<td width="20%" class="label">{translate key="article.title"}</td>
+				<td width="80%" class="value">{$submission->getLocalizedTitle()|strip_unsafe_html|default:"&mdash;"}</td>
+			</tr>
+
+			<tr>
+				<td colspan="2" class="separator">&nbsp;</td>
+			</tr>
+			<tr valign="top">
+				<td class="label">{translate key="article.abstract"}</td>
+				<td class="value">{$submission->getLocalizedAbstract()|strip_unsafe_html|nl2br|default:"&mdash;"}</td>
+			</tr>
+		</table>
+	</div>
 
 	<div id="authors" class="block">
 		<h4>{translate key="article.authors"}</h4>
@@ -75,25 +94,6 @@
 				</tr>
 			{/if}
 			{/foreach}
-		</table>
-	</div>
-
-	<div id="titleAndAbstract" class="block">
-		<h4>{translate key="submission.titleAndAbstract"}</h4>
-
-		<table width="100%" class="data">
-			<tr valign="top">
-				<td width="20%" class="label">{translate key="article.title"}</td>
-				<td width="80%" class="value">{$submission->getLocalizedTitle()|strip_unsafe_html|default:"&mdash;"}</td>
-			</tr>
-
-			<tr>
-				<td colspan="2" class="separator">&nbsp;</td>
-			</tr>
-			<tr valign="top">
-				<td class="label">{translate key="article.abstract"}</td>
-				<td class="value">{$submission->getLocalizedAbstract()|strip_unsafe_html|nl2br|default:"&mdash;"}</td>
-			</tr>
 		</table>
 	</div>
 

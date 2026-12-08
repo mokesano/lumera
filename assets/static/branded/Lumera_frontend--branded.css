@@ -11920,7 +11920,6 @@ textarea {
  line-height:1.3
 }
 #content #sectionPolicies table td {
- font-family:Source Sans Pro,Georgia,serif;
  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;
  font-size:initial
 }
@@ -12102,7 +12101,8 @@ li.pubDOI {
  margin-top:16px;
  margin-bottom:10px;
  font-size:1rem;
- font-weight:600
+ font-weight:600;
+ padding:10px 20px;
 }
 .submit-box .submit-author {
  padding:.7em 1.27em;
@@ -12143,8 +12143,8 @@ li.pubDOI {
 #content.sangia-content #status,
 #content.sangia-content #submission,
 #scheduling.block {
- padding:10px 20px 15px;
- background:#f2f2f2
+ /*! padding:10px 20px 15px; */
+ background:#f2f2f2;
 }
 #scheduling table.listing {
  margin-bottom:0
@@ -12167,11 +12167,18 @@ li.pubDOI {
  font-size:medium;
  margin-bottom:17px
 }
-#content .block td,
-#forAuthorsToIndexTheirWork td {
+/* [LUMERA FIX] :not(.mceEditor td) -- jangan sentuh tabel internal
+   TinyMCE 3 (toolbar, wadah iframe, status bar). TinyMCE 3 membangun
+   UI-nya dari <table>/<td> di dalam <span class="mceEditor defaultSkin">;
+   tanpa pengecualian ini, selektor ber-ID di bawah (spesifisitas 1,1,1)
+   mengalahkan reset skin TinyMCE (.defaultSkin td = 0,1,1) sehingga
+   setiap sel toolbar/editor mendapat padding .5em 1.25em, font-size
+   initial, dan vertical-align baseline. */
+#content .block td:not(.mceEditor td),
+#forAuthorsToIndexTheirWork td:not(.mceEditor td) {
  font-size:initial;
  font-family:inherit;
- /*padding:.5em 1.25em;*/
+ padding:.5em 1.25em;
  vertical-align:baseline
 }
 #content #submissionPreparationChecklist td,
@@ -15951,7 +15958,7 @@ p.archives-fastTracked::before,
 #signinForm ul li,
 .fancyList ul li,
 .pluginList ul li {
- padding:5px 0;
+ padding:17px 0;
  list-style-type:none;
  margin-left: 0;
 }

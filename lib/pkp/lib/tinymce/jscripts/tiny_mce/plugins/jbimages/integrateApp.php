@@ -32,8 +32,11 @@ class IntegrateApp {
      */
     public function __construct() {
         // Resolve base directory path
-        $this->baseDir = $_SERVER['SCRIPT_FILENAME'] ?? '';
-        for ($i = 0; $i < 10; $i++) {
+        $this->baseDir = dirname((string) ($_SERVER['SCRIPT_FILENAME'] ?? ''));
+        for ($i = 0; $i < 15 && $this->baseDir !== '' && $this->baseDir !== dirname($this->baseDir); $i++) {
+            if (file_exists($this->baseDir . '/lib/pkp/includes/bootstrap.inc.php')) {
+                break;
+            }
             $this->baseDir = dirname($this->baseDir);
         }
 

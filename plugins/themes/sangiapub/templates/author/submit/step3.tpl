@@ -2,7 +2,7 @@
  * plugins/themes/sangiapub/templates/author/submit/step3.tpl
  *
  * Copyright (c) 2017-2026 Sangia Publishing House
- * Copyright (c) 2017-2026 Rochmady and Team
+ * Copyright (c) 2017-2026 Rochmady and Lumera Team
  * Distributed under the GNU GPL v3.
  *
  * [WIZDAM] Step 3 dari wizard submit yang DIRESTRUKTURISASI --
@@ -23,6 +23,17 @@
     <input value="{$csrfToken|escape}" name="csrfToken" type="hidden" />
     <input type="hidden" name="articleId" value="{$articleId|escape}" />
     {include file="common/formErrors.tpl"}
+
+	{* [LUMERA FIX] Simpan nilai deklarasi untuk bahasa LAIN (yang tidak
+	   sedang ditampilkan) supaya tidak terhapus saat form dikirim. Tanpa
+	   ini, readInputData() mengisi bahasa lain dengan string kosong. *}
+	{foreach from=$formLocales key=thisLocale item=thisLocaleName}
+		{if $thisLocale != $formLocale}
+			<input type="hidden" name="competingInterest[{$thisLocale|escape}]" value="{if is_array($competingInterest)}{$competingInterest[$thisLocale]|escape}{/if}" />
+			<input type="hidden" name="ethicalApproval[{$thisLocale|escape}]" value="{if is_array($ethicalApproval)}{$ethicalApproval[$thisLocale]|escape}{/if}" />
+			<input type="hidden" name="generativeAiDeclaration[{$thisLocale|escape}]" value="{if is_array($generativeAiDeclaration)}{$generativeAiDeclaration[$thisLocale]|escape}{/if}" />
+		{/if}
+	{/foreach}
 
 	<script type="text/javascript">
 	{literal}
@@ -75,16 +86,27 @@
 
 		<div class="alert-text">{$currentJournal->getLocalizedSetting('copyrightNotice')|nl2br}</div>
 
+		{* [LUMERA FIX] Kotak persetujuan hanya bila Setup Langkah 3
+		   "Require authors to agree to the Copyright Notice" aktif -- syarat
+		   yang sama dengan validator di AuthorSubmitStep3Form. *}
+		{if $journalSettings.copyrightNoticeAgree}
 		<table width="100%" class="data">
 			<tr valign="top">
 				<td width="5%"><input type="checkbox" name="copyrightNoticeAgree" id="copyrightNoticeAgree" value="1"{if $copyrightNoticeAgree} checked="checked"{/if} /></td>
 				<td width="95%"><label for="copyrightNoticeAgree">{translate key="author.submit.copyrightNoticeAgree"}</label></td>
 			</tr>
 		</table>
+		{/if}
 	</div>{* copyrightNotice *}
 
 	<div class="separator"></div>
 	{/if}{* $currentJournal->getLocalizedSetting('copyrightNotice') != '' *}
+
+	{if count($formLocales) > 1}
+	{* [LUMERA FIX] Tunjukkan bahasa yang sedang diisi -- deklarasi wajib
+	   diisi dalam bahasa artikel. *}
+	<p class="alert-text"><strong>{translate key="form.formLanguage"}:</strong> {$formLocales[$formLocale]|escape}</p>
+	{/if}
 
 	<div id="competingInterest" class="block">
 		<h3>{translate key="author.submit.competingInterest"}</h3>
@@ -93,7 +115,7 @@
 		<table width="100%" class="data">
 			<tr valign="top">
 				<td width="20%" class="label">{fieldLabel name="competingInterest" required="true" key="author.submit.competingInterestLabel"}</td>
-				<td width="80%" class="value"><textarea name="competingInterest[{$formLocale|escape}]" id="competingInterest" class="textArea" rows="6" cols="60">{$competingInterest[$formLocale]|escape}</textarea></td>
+				<td width="80%" class="value"><textarea name="competingInterest[{$formLocale|escape}]" id="competingInterest" class="textArea" rows="6" cols="60">{if is_array($competingInterest)}{$competingInterest[$formLocale]|escape}{/if}</textarea></td>
 			</tr>
 		</table>
 	</div>
@@ -107,7 +129,7 @@
 		<table width="100%" class="data">
 			<tr valign="top">
 				<td width="20%" class="label">{fieldLabel name="ethicalApproval" required="true" key="author.submit.ethicalApprovalLabel"}</td>
-				<td width="80%" class="value"><textarea name="ethicalApproval[{$formLocale|escape}]" id="ethicalApproval" class="textArea" rows="6" cols="60">{$ethicalApproval[$formLocale]|escape}</textarea></td>
+				<td width="80%" class="value"><textarea name="ethicalApproval[{$formLocale|escape}]" id="ethicalApproval" class="textArea" rows="6" cols="60">{if is_array($ethicalApproval)}{$ethicalApproval[$formLocale]|escape}{/if}</textarea></td>
 			</tr>
 		</table>
 	</div>
@@ -121,7 +143,7 @@
 		<table width="100%" class="data">
 			<tr valign="top">
 				<td width="20%" class="label">{fieldLabel name="generativeAiDeclaration" required="true" key="author.submit.generativeAiDeclarationLabel"}</td>
-				<td width="80%" class="value"><textarea name="generativeAiDeclaration[{$formLocale|escape}]" id="generativeAiDeclaration" class="textArea" rows="6" cols="60">{$generativeAiDeclaration[$formLocale]|escape}</textarea></td>
+				<td width="80%" class="value"><textarea name="generativeAiDeclaration[{$formLocale|escape}]" id="generativeAiDeclaration" class="textArea" rows="6" cols="60">{if is_array($generativeAiDeclaration)}{$generativeAiDeclaration[$formLocale]|escape}{/if}</textarea></td>
 			</tr>
 		</table>
 	</div>

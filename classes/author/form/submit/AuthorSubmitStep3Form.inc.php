@@ -5,6 +5,7 @@ declare(strict_types=1);
  * @file classes/author/form/submit/AuthorSubmitStep3Form.inc.php
  *
  * Copyright (c) 2017-2026 Sangia Publishing House
+ * Copyright (c) 2017-2026 Rochmady and Lumera Team
  * Distributed under the GNU GPL v3.
  *
  * @class AuthorSubmitStep3Form
@@ -24,22 +25,23 @@ declare(strict_types=1);
  * setGenerativeAiDeclaration() (lihat classes/article/Article.inc.php)
  * -- mekanisme generic settings yang sama seperti sponsor, TIDAK ada
  * kolom tabel baru.
- *
- * PENTING: submissionChecklist dan copyrightNoticeAgree TIDAK
- * dipersist ke database (murni gerbang validasi "centang untuk
- * lanjut") -- pola ini SAMA seperti perilaku Step 1 lama (dikonfirmasi
- * lewat pembacaan kode aslinya: readUserVars() membaca kedua field
- * ini, tapi execute() TIDAK PERNAH menyimpannya ke Article manapun).
- * DITAMBAHKAN validasi FormValidator eksplisit untuk keduanya di sini
- * -- form LAMA membaca kedua field ini tapi TIDAK PERNAH memvalidasi
- * wajib dicentang, celah yang diperbaiki sekalian dalam restrukturisasi
- * ini karena berpotensi jadi isu kepatuhan (checklist/copyright
- * seharusnya benar-benar wajib, bukan cuma tampilan).
+ * 
+ * Handles the submission checklist, copyright notice agreement, and 
+ * article-level declarations (Competing Interest, Ethical Approval, 
+ * and Generative AI). These declarations apply to the article as a 
+ * whole (covering all authors) and are stored using generic article 
+ * settings without requiring new database columns.
  */
 
 import('classes.author.form.submit.AuthorSubmitForm');
 
 class AuthorSubmitStep3Form extends AuthorSubmitForm {
+
+    /**
+     * Array of required journal checklist item IDs.
+     * @var string[]
+     */
+    protected $requiredChecklistIds = [];
 
     /**
      * Constructor.
@@ -50,19 +52,29 @@ class AuthorSubmitStep3Form extends AuthorSubmitForm {
     public function __construct($article, $journal, $request) {
         parent::__construct($article, 3, $journal, $request);
 
-        // [WIZDAM BUGFIX -- KEPATUHAN] submissionChecklist dan
-        // copyrightNoticeAgree SEBELUMNYA dibaca tapi TIDAK PERNAH
-        // divalidasi wajib dicentang di form lama manapun -- ditambahkan
-        // di sini.
-        $this->addCheck(new FormValidator($this, 'submissionChecklist', 'required', 'author.submit.form.checklistRequired'));
-        $this->addCheck(new FormValidator($this, 'copyrightNoticeAgree', 'required', 'author.submit.form.copyrightNoticeAgreeRequired'));
+        // Conditionally add validation for the submission checklist.
+        // Validation is only enforced if the journal actually has checklist items,
+        // preventing submission blocks for journals without this feature.
+        $checklist = $journal->getLocalizedSetting('submissionChecklist');
+        if (is_array($checklist)) {
+            foreach ($checklist as $checklistId => $checklistItem) {
+                if (is_array($checklistItem) && !empty($checklistItem['content'])) {
+                    $this->requiredChecklistIds[] = (string) $checklistId;
+                }
+            }
+        }
+        if (!empty($this->requiredChecklistIds)) {
+            $this->addCheck(new FormValidator($this, 'submissionChecklist', 'required', 'author.submit.form.checklistRequired'));
+        }
+        
+        // Conditionally add validation for copyright notice agreement.
+        // Only enforced if the journal has a copyright notice AND requires authors to agree to it.
+        if (trim((string) $journal->getLocalizedSetting('copyrightNotice')) !== ''
+            && (bool) $journal->getSetting('copyrightNoticeAgree')) {
+            $this->addCheck(new FormValidator($this, 'copyrightNoticeAgree', 'required', 'author.submit.form.copyrightNoticeAgreeRequired'));
+        }
 
-        // [WIZDAM] Ketiga deklarasi baru -- WAJIB diisi (bukan sekadar
-        // dicentang), sesuai permintaan eksplisit "elemen input WAJIB".
-        // Pola dunia nyata (lihat riset) selalu punya SATU teks
-        // pernyataan, meski isinya cuma "Not applicable"/"The authors
-        // declare no competing interests" -- WAJIB di sini berarti kolom
-        // tidak boleh KOSONG, bukan memaksa isi tertentu.
+        // Add required validation for the three article-level declarations.
         $this->addCheck(new FormValidatorLocale($this, 'competingInterest', 'required', 'author.submit.form.competingInterestRequired', $this->getRequiredLocale()));
         $this->addCheck(new FormValidatorLocale($this, 'ethicalApproval', 'required', 'author.submit.form.ethicalApprovalRequired', $this->getRequiredLocale()));
         $this->addCheck(new FormValidatorLocale($this, 'generativeAiDeclaration', 'required', 'author.submit.form.generativeAiDeclarationRequired', $this->getRequiredLocale()));
@@ -95,6 +107,8 @@ class AuthorSubmitStep3Form extends AuthorSubmitForm {
 
     /**
      * Initialize form data from current article.
+     * Sets default boilerplate text for declarations if they are empty,
+     * while avoiding saving broken locale keys (e.g., "##key##").
      */
     public function initData() {
         $formLocales = $this->getSubmissionLocales();
@@ -105,28 +119,22 @@ class AuthorSubmitStep3Form extends AuthorSubmitForm {
                 'competingInterest' => $article->getCompetingInterest(null),
                 'ethicalApproval' => $article->getEthicalApproval(null),
                 'generativeAiDeclaration' => $article->getGenerativeAiDeclaration(null),
-                // submissionChecklist/copyrightNoticeAgree TIDAK dimuat
-                // dari database -- tidak pernah dipersist (lihat
-                // penjelasan di atas), user WAJIB mencentang ulang setiap
-                // kali melewati step ini (perilaku sama seperti form lama).
             ];
 
-            // [WIZDAM] Isi teks default (boilerplate) untuk locale yang
-            // belum punya nilai -- FormValidatorLocale mewajibkan field ini
-            // diisi (lihat constructor), jadi tanpa default penulis harus
-            // menulis pernyataan dari nol setiap kali submit artikel baru.
-            // Teks default memakai locale key yang SAMA dengan fallback
-            // tampilan publik di article.tpl (article.*.statement).
             $declarationDefaults = [
                 'competingInterest' => 'article.competingInterest.statement',
                 'ethicalApproval' => 'article.ethicalApproval.statement',
                 'generativeAiDeclaration' => 'article.generativeAiDeclaration.statement',
             ];
+            foreach ($formLocales as $locale) {
+                AppLocale::requireComponents(LOCALE_COMPONENT_CORE_SUBMISSION, $locale);
+            }
             foreach ($declarationDefaults as $field => $defaultKey) {
                 if (!is_array($this->_data[$field])) $this->_data[$field] = [];
                 foreach ($formLocales as $locale) {
                     if (trim((string) ($this->_data[$field][$locale] ?? '')) === '') {
-                        $this->_data[$field][$locale] = __($defaultKey, [], $locale);
+                        $default = __($defaultKey, [], $locale);
+                        $this->_data[$field][$locale] = (strpos($default, '##') === 0) ? '' : $default;
                     }
                 }
             }
@@ -136,15 +144,21 @@ class AuthorSubmitStep3Form extends AuthorSubmitForm {
 
     /**
      * Assign form data to user-submitted data.
+     * Converts the 'checklist' array into a 'submissionChecklist' flag 
+     * only if all required checklist items are checked.
      */
     public function readInputData() {
         $this->readUserVars([
-            'submissionChecklist',
+            'checklist',
             'copyrightNoticeAgree',
             'competingInterest',
             'ethicalApproval',
             'generativeAiDeclaration',
         ]);
+
+        $checkedIds = array_map('strval', (array) ($this->_data['checklist'] ?? []));
+        $missing = array_diff($this->requiredChecklistIds, $checkedIds);
+        $this->_data['submissionChecklist'] = (!empty($this->requiredChecklistIds) && empty($missing)) ? 1 : null;
 
         $formLocales = $this->getSubmissionLocales();
         foreach (['competingInterest', 'ethicalApproval', 'generativeAiDeclaration'] as $field) {

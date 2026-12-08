@@ -6,7 +6,7 @@ declare(strict_types=1);
  *
  * Copyright (c) 2017-2026 Sangia Publishing House
  * Copyright (c) 2017-2026 Rochmady and Lumera Teams
- * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING.
+ * Distributed under the GNU GPL v3.
  *
  * @class TrendsManager
  * @ingroup wizdam_trends
@@ -26,17 +26,9 @@ class TrendsManager {
     private const TASK_CITATION_REFRESH = 'lib.wizdam.classes.tasks.CitationRefreshTask';
 
     /**
-     * [FIX] Waktu "last update" data trends TIDAK BOLEH memakai date('Y-m-d H:i:s')
-     * (itu jam server saat request diproses, bukan kapan data cache-nya benar-benar
-     * diperbarui). Cross-check dengan ArticleMetricsHandler::metrics() -- di sana
-     * angka views/downloads berasal dari tabel `metrics` yang diisi scheduled task
-     * UsageStatsLoader, dan waktu terakhir kali task itu berjalan diambil lewat
-     * ScheduledTaskDAO::getLastRunTime(). Method ini memakai sumber yang SAMA
-     * PERSIS supaya "Trends: Popular/Download" konsisten dengan halaman metrics
-     * artikel.
-     *
-     * @param string $taskClassName Nama class scheduled task (lihat konstanta TASK_*).
-     * @return int Unix timestamp, atau 0 kalau task belum pernah tercatat jalan.
+     * Helpers untuk membaca timestamp last-run dari scheduled task tertentu.
+     * @param string $taskClassName class scheduled task.
+     * @return int Unix timestamp, atau 0.
      */
     private static function _getLastRunTimestamp(string $taskClassName): int {
         import('lib.pkp.classes.scheduledTask.ScheduledTaskDAO');
@@ -46,14 +38,7 @@ class TrendsManager {
     }
 
     /**
-     * [CATATAN FORMAT] ArticleMetricsHandler::metrics() mencetak
-     * 'statsLastUpdated' langsung sebagai string ('l, d M Y H:i:s T'). Halaman
-     * trends BEDA -- template-nya (most_popular.tpl dkk) memproses nilai ini
-     * lewat modifier Smarty {$lastUpdateDate|date_format:...}, yang mem-parse
-     * ulang via strtotime(). Singkatan zona waktu non-standar seperti "WIB"
-     * tidak selalu dikenali strtotime(), jadi di sini kita pakai 'Y-m-d H:i:s'
-     * (unambiguous) -- SUMBER angkanya tetap identik, hanya representasi
-     * string-nya disesuaikan ke konsumennya.
+     * Helpers untuk format timestamp last-run scheduled task menjadi string
      * @param int $timestamp Unix timestamp, atau 0/negatif untuk "tidak ada data".
      * @return string|null
      */
@@ -62,8 +47,8 @@ class TrendsManager {
     }
 
     /**
-     * Waktu pemutakhiran terakhir untuk data Views & Downloads (Trends: Popular,
-     * Trends: Download) -- sumbernya tabel `metrics`, diisi oleh UsageStatsLoader.
+     * Helpers untuk membaca timestamp last-run UsageStatsLoader 
+     * (Trends: Most Popular & Downloaded).
      * @return string|null
      */
     private static function _getStatsLastUpdated(): ?string {
@@ -72,26 +57,6 @@ class TrendsManager {
 
     /**
      * Waktu pemutakhiran terakhir untuk data Citation (Trends: Citation).
-     *
-     * [FIX] Sebelumnya HANYA mengandalkan ScheduledTaskDAO::getLastRunTime()
-     * untuk CitationRefreshTask -- kalau task itu belum pernah tercatat jalan
-     * lewat scheduler resmi (tools/runScheduledTasks.php / acron), hasilnya
-     * SELALU 0 dan halaman jatuh ke "N/A", PADAHAL citationCount yang
-     * ditampilkan di daftar Most Cited nyata berasal dari cache per-DOI yang
-     * SUDAH terisi (mis. dipicu cold-start di halaman artikel).
-     *
-     * Sekarang meniru PERSIS pola yang dipakai ArticleHandler/ArticleMetricsHandler
-     * untuk citation: kedua handler itu membaca 'last_updated' dari
-     * CitationFetcherService::getCachedCitations() (lihat $citationTimestamp
-     * di ArticleHandler::view(), dan $citationData di
-     * ArticleMetricsHandler::metrics()) -- BUKAN dari tabel scheduled_tasks.
-     * Jadi urutan sumber di sini:
-     *   1. Waktu last-run resmi CitationRefreshTask (paling akurat kalau ada).
-     *   2. FALLBACK: timestamp 'last_updated' TERBARU dari cache per-DOI di
-     *      antara artikel yang tampil di halaman trends ini -- sumber & cara
-     *      baca yang SAMA PERSIS dengan ArticleHandler/ArticleMetricsHandler,
-     *      hanya diagregasi (MAX) karena di sini banyak artikel sekaligus.
-     *
      * @param Journal|null $journal
      * @param array $articlesPayload Payload hasil _formatMicroPayload() (butuh key 'doi').
      * @return string|null
@@ -109,16 +74,9 @@ class TrendsManager {
     /**
      * Ambil timestamp 'last_updated' TERBARU dari cache citation per-DOI
      * (CitationFetcherService) di antara artikel yang tampil pada payload.
-     *
-     * getCachedCitations() HANYA membaca file cache -- tidak pernah memicu
-     * request jaringan -- jadi aman dipanggil berulang untuk tiap artikel
-     * di halaman ini (persis prinsip yang sama dengan ArticleMetricsHandler:
-     * "baca cache saja, tidak memicu fetch jaringan").
-     *
-     * @param Journal|null $journal Dipakai hanya untuk resolusi kredensial;
-     *   tidak berpengaruh ke pembacaan cache (key cache = md5(doi), lintas jurnal).
+     * @param Journal|null $journal.
      * @param array $articlesPayload
-     * @return int Unix timestamp, 0 kalau tidak ada satupun cache citation.
+     * @return int Unix timestamp, 0.
      */
     private static function _getMostRecentCitationCacheTimestamp(?Journal $journal, array $articlesPayload): int {
         if (empty($articlesPayload)) {
@@ -147,27 +105,11 @@ class TrendsManager {
 
     /**
      * Assign data Most Popular Artciles to Smarty.
-     *
-     * [LUMERA] $issue (opsional) dipakai untuk menghitung flag
-     * 'showMostPopularGrid' di backend -- lihat _shouldShowFeaturedGrid().
-     * Kalau tidak diisi (mis. dipanggil dari halaman trends penuh
-     * MostPopularHandler::popular()), grid class tidak akan pernah aktif
-     * karena aturan mengharuskan ada issue berjalan.
-     *
-     * FIX: parameter $limit ditambahkan. Fungsi ini dipakai BERSAMA oleh
-     * halaman trends penuh (MostPopularHandler::popular()) DAN widget
-     * homepage (IndexHandler.inc.php) -- dua konteks yang butuh perilaku
-     * limit BERBEDA. Default DIUBAH menjadi null (TANPA BATAS), karena
-     * halaman trends penuh seharusnya menampilkan semua artikel, bukan
-     * dibatasi seperti widget homepage. Pemanggil dari IndexHandler.inc.php
-     * SEKARANG WAJIB mengirim nilai limit eksplisit (10 untuk journal-level,
-     * 4 untuk site-level) supaya perilaku widget homepage TIDAK BERUBAH.
-     *
      * @param TemplateManager $templateMgr
      * @param Journal|null $journal
      * @param PKPRequest $request
      * @param Issue|null $issue Current issue jurnal (opsional)
-     * @param int|null $limit null = tanpa batas (halaman trends penuh); isi angka untuk membatasi (widget homepage)
+     * @param int|null $limit null = tanpa batas.
      */
     public static function assignMostPopularPayload(TemplateManager $templateMgr, ?Journal $journal, PKPRequest $request, $issue = null, ?int $limit = null): void {
         import('lib.wizdam.trends.TrendsManagerDAO');
@@ -203,9 +145,8 @@ class TrendsManager {
             'remainingArticles'    => array_slice($articlesPayload, 9),
             'totalPopularArticles' => count($articlesPayload),
             'popularArticlesList'  => $articlesPayload,
-            // [FIX] Bukan date('Y-m-d H:i:s') (jam server) -- diambil dari
-            // waktu terakhir UsageStatsLoader jalan, sama seperti
-            // ArticleMetricsHandler::metrics() (statsLastUpdated).
+            // [FIX] Date('Y-m-d H:i:s') diambil dari waktu terakhir UsageStatsLoader,
+            // sama seperti ArticleMetricsHandler::metrics() (statsLastUpdated).
             'lastUpdateDate'       => self::_getStatsLastUpdated(),
             'cacheInfo'            => ['enabled' => true, 'hit' => false]
         ]);
@@ -219,11 +160,6 @@ class TrendsManager {
 
     /**
      * Assign data Most Popular Artciles to Smarty.
-     *
-     * FIX: dipakai HANYA oleh halaman trends penuh (MostDownloadHandler::download()).
-     * Sekarang memanggil _getMostDownloadedArticlesPayload() dengan limit=null
-     * (TANPA BATAS) -- sebelumnya berbagi limit yang sama (10/4) dengan widget
-     * homepage lewat helper privat yang sama.
      * @param TemplateManager $templateMgr
      * @param Journal|null $journal
      * @param PKPRequest $request
@@ -232,7 +168,7 @@ class TrendsManager {
         $articlesPayload = self::_getMostDownloadedArticlesPayload($journal, $request, null);
         $templateMgr->assign('isSiteLevel', !$journal);
 
-        // [CATATAN] most_downloaded.tpl adalah salinan persis most_popular.tpl
+        // [NOTE] most_downloaded.tpl adalah salinan persis most_popular.tpl
         // (cuma beda judul teks) -- nama variabel Smarty-nya IDENTIK.
         $templateMgr->assign([
             'topArticle'           => array_slice($articlesPayload, 0, 1),
@@ -255,21 +191,6 @@ class TrendsManager {
     /**
      * [LUMERA] Assign data Most Downloaded Articles untuk widget homepage
      * (common/featured/mostDownloads.tpl, di-include dari index/journal.tpl).
-     *
-     * Berbeda dari assignMostDownloadedPayload() (dipakai oleh halaman penuh
-     * trends/most_downloaded.tpl -- MostDownloadHandler::download()), method
-     * ini memakai nama variabel Smarty yang khusus untuk widget (topDownloadedArticle,
-     * dst) supaya tidak bentrok dengan payload "Most Popular" yang di-assign
-     * di halaman homepage yang sama (IndexHandler::journal()).
-     *
-     * Method ini JUGA memindahkan keputusan tampil/tidaknya grid
-     * "app-reviews-row" ke backend (lihat _shouldShowFeaturedGrid()), jadi
-     * template tidak perlu lagi menghitung articleCount dengan {math}.
-     *
-     * FIX: SENGAJA tetap memakai limit 10 (journal-level) / 4 (site-level) --
-     * widget homepage TIDAK BOLEH ikut jadi tanpa batas, cuma halaman trends
-     * penuh yang berubah (lihat assignMostDownloadedPayload() di atas).
-     *
      * @param TemplateManager $templateMgr
      * @param Journal|null $journal
      * @param PKPRequest $request
@@ -380,8 +301,7 @@ class TrendsManager {
             'remainingArticles'    => array_slice($articlesPayload, 9),
             'totalPopularArticles' => count($articlesPayload),
             'popularArticlesList'  => $articlesPayload,
-            // [FIX] Kutipan sumbernya BEDA dari views/downloads. Utamakan
-            // last-run resmi CitationRefreshTask; kalau task itu belum
+            // [FIX] Utamakan last-run resmi CitationRefreshTask; kalau task itu belum
             // pernah tercatat jalan, JANGAN langsung "N/A" -- jatuhkan ke
             // timestamp cache per-DOI (persis pola $citationTimestamp di
             // ArticleHandler / $citationData di ArticleMetricsHandler).
@@ -393,17 +313,6 @@ class TrendsManager {
     /**
      * [LUMERA] Assign data Most Cited Articles untuk widget homepage
      * (common/featured/mostCitedArticles.tpl, di-include dari index/journal.tpl).
-     *
-     * Berbeda dari assignMostCitedPayload() (dipakai oleh halaman penuh
-     * trends/most_cited.tpl -- MostCitedHandler::cited()), method ini
-     * memakai nama variabel Smarty yang khusus untuk widget
-     * (topCitedArticle, dst) supaya tidak bentrok dengan payload
-     * "Most Popular" / "Most Downloaded" yang di-assign di halaman
-     * homepage yang sama (IndexHandler::journal()).
-     *
-     * Method ini JUGA memindahkan keputusan tampil/tidaknya grid
-     * "app-reviews-row" ke backend (lihat _shouldShowFeaturedGrid()), jadi
-     * template tidak perlu lagi menghitung articleCount dengan {math}.
      *
      * FIX: SENGAJA tetap memakai limit 10 (journal-level) / 4 (site-level) --
      * widget homepage TIDAK BOLEH ikut jadi tanpa batas.
@@ -562,12 +471,6 @@ class TrendsManager {
     // Helper Functions
     //
 
-    /**
-     * [WIZDAM] Public (sebelumnya private) -- dipakai ulang oleh
-     * ArticleHeroService supaya logika pencarian cover image artikel
-     * TIDAK perlu ditulis ulang dengan raw SQL. Satu-satunya sumber
-     * kebenaran untuk "cari cover image artikel" di seluruh aplikasi.
-     */
     /**
      * Find Article Cover Image with Multi-Locale Support.
      * @param int $journalId

@@ -82,8 +82,8 @@
 	   TAMPILKAN COVER PAGE
 	   (atau gambar default jika tidak ada cover page yang diupload)
 	   ================================================================ *}
-	{if $coverPagePath}
-		<div id="issueCoverImage" class="u-hide"><a href="{$currentUrl}"><img class="lazyload cover__image" {if $coverPageAltText != ''} title="Cover issue {$coverPageAltText|escape}"{else} title="Cover issue {translate key="issue.coverPage.altText"}"{/if} {if $coverPageAltText != ''} alt="{$coverPageAltText|escape}" {else} alt="{translate key="issue.coverPage.altText"}"{/if}{if $width} width="{$width|escape}"{/if}{if $height} height="{$height|escape}"{/if} {if $coverPagePath} src="{$coverPagePath|escape}{$issue->getFileName($locale)|escape}"{/if} width="100%" /></a>
+	{if $coverPageUrl}
+		<div id="issueCoverImage" class="u-hide"><a href="{$currentUrl}"><img class="lazyload cover__image" {if $coverPageAltText != ''} title="Cover issue {$coverPageAltText|escape}"{else} title="Cover issue {translate key="issue.coverPage.altText"}"{/if} {if $coverPageAltText != ''} alt="{$coverPageAltText|escape}" {else} alt="{translate key="issue.coverPage.altText"}"{/if}{if $width} width="{$width|escape}"{/if}{if $height} height="{$height|escape}"{/if} {if $coverPageUrl} src="{$coverPageUrl|escape}"{/if} width="100%" /></a>
 		</div>
 	{else}
 		{assign var="defaultCoverImage" value=$currentJournal->getLocalizedSetting('homepageImage')}

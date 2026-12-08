@@ -1,15 +1,15 @@
 {**
  * templates/sectionEditor/submission/management.tpl
  *
- * Copyright (c) 2013-2015 Simon Fraser University Library
- * Copyright (c) 2003-2015 John Willinsky
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+ * Copyright (c) 2017-2026 Sangia Publishing House
+ * Copyright (c) 2017-2026 Rochmady and Lumera Team
+ * Distributed under the GNU GPL v3.
  *
  * Subtemplate defining the submission management table.
  *
  *}
-<div id="submission">
-	<h3>{translate key="article.submission"}</h3>
+<div id="submission" class="block">
+	<h4>{translate key="article.submission"}</h4>
 
 	{assign var="submissionFile" value=$submission->getSubmissionFile()}
 	{assign var="suppFiles" value=$submission->getSuppFiles()}

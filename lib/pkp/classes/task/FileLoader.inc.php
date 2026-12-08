@@ -164,6 +164,7 @@ class FileLoader extends ScheduledTask {
     // Public methods
     //
     /**
+     * Execute the file loader task.
      * @see ScheduledTask::executeActions()
      */
     public function executeActions() {
@@ -196,7 +197,7 @@ class FileLoader extends ScheduledTask {
                 $this->_archiveFile();
             }
 
-            if ($result) {
+            if ($result && $result !== FILE_LOADER_RETURN_TO_STAGING) {
                 $this->addExecutionLogEntry(__('admin.fileLoader.fileProcessed',
                         ['filename' => $filePath]), SCHEDULED_TASK_MESSAGE_TYPE_NOTICE);
             }
