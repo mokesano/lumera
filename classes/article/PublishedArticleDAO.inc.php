@@ -432,6 +432,93 @@ class PublishedArticleDAO extends DAO {
     }
 
     /**
+     * [LUMERA PERF] Muat banyak published article sekaligus berdasarkan
+     * article_id dalam SATU query utama (dipecah per 500 ID). Setiap baris
+     * diolah lewat _returnPublishedArticleFromRow() yang sama dengan
+     * getPublishedArticleByArticleId(), jadi isi objeknya identik.
+     * @param array $articleIds
+     * @param int|null $journalId optional
+     * @return array [articleId => PublishedArticle]
+     */
+    public function getPublishedArticlesByArticleIds(array $articleIds, $journalId = null) {
+        $articleIds = array_values(array_unique(array_filter(array_map('intval', $articleIds))));
+        $publishedArticles = [];
+        if (empty($articleIds)) return $publishedArticles;
+
+        $primaryLocale = AppLocale::getPrimaryLocale();
+        $locale = AppLocale::getLocale();
+
+        foreach (array_chunk($articleIds, 500) as $chunk) {
+            $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+            $params = array_merge([
+                'title', $primaryLocale, 'title', $locale,
+                'abbrev', $primaryLocale, 'abbrev', $locale,
+            ], $chunk);
+            if ($journalId) $params[] = (int) $journalId;
+
+            $result = $this->retrieve(
+                'SELECT pa.*,
+                    a.*,
+                    COALESCE(stl.setting_value, stpl.setting_value) AS section_title,
+                    COALESCE(sal.setting_value, sapl.setting_value) AS section_abbrev
+                FROM published_articles pa,
+                    articles a
+                    LEFT JOIN sections s ON s.section_id = a.section_id
+                    LEFT JOIN section_settings stpl ON (s.section_id = stpl.section_id AND stpl.setting_name = ? AND stpl.locale = ?)
+                    LEFT JOIN section_settings stl ON (s.section_id = stl.section_id AND stl.setting_name = ? AND stl.locale = ?)
+                    LEFT JOIN section_settings sapl ON (s.section_id = sapl.section_id AND sapl.setting_name = ? AND sapl.locale = ?)
+                    LEFT JOIN section_settings sal ON (s.section_id = sal.section_id AND sal.setting_name = ? AND sal.locale = ?)
+                WHERE pa.article_id = a.article_id
+                    AND a.status <> ' . STATUS_ARCHIVED . '
+                    AND a.article_id IN (' . $placeholders . ')' .
+                ($journalId ? ' AND a.journal_id = ?' : ''),
+                $params
+            );
+
+            while ($result && !$result->EOF) {
+                $row = $result->GetRowAssoc(false);
+                $publishedArticle = $this->_returnPublishedArticleFromRow($row);
+                // Sama seperti getPublishedArticleByArticleId(): satu objek per article_id.
+                if (!isset($publishedArticles[(int) $row['article_id']])) {
+                    $publishedArticles[(int) $row['article_id']] = $publishedArticle;
+                }
+                $result->MoveNext();
+            }
+            if ($result) $result->Close();
+        }
+
+        return $publishedArticles;
+    }
+
+    /**
+     * [LUMERA PERF] Ambil HANYA access_status published article, tanpa memuat
+     * objek lengkap (galley, supp file, settings). Syarat baris sama dengan
+     * getPublishedArticleByArticleId() (artikel tidak berstatus ARCHIVED).
+     * @param int $articleId
+     * @return int|null null jika artikel tidak terbit / tidak ditemukan
+     */
+    public function getAccessStatusByArticleId($articleId) {
+        $result = $this->retrieve(
+            'SELECT pa.access_status
+            FROM published_articles pa, articles a
+            WHERE pa.article_id = a.article_id
+                AND a.status <> ' . STATUS_ARCHIVED . '
+                AND a.article_id = ?
+            LIMIT 1',
+            [(int) $articleId]
+        );
+
+        $accessStatus = null;
+        if ($result && !$result->EOF) {
+            $row = $result->GetRowAssoc(false);
+            $accessStatus = (int) $row['access_status'];
+        }
+        if ($result) $result->Close();
+
+        return $accessStatus;
+    }
+
+    /**
      * Retrieve published article by pub id
      * @param string $pubIdType One of the NLM pub-id-type values
      * @param string $pubId

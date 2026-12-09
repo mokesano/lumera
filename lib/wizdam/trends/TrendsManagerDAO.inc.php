@@ -23,6 +23,11 @@ if (!defined('ASSOC_TYPE_GALLEY')) define('ASSOC_TYPE_GALLEY', 258);
 
 class TrendsManagerDAO extends DAO {
 
+    /** [LUMERA PERF] Lokasi cache hasil getSiteLevelTopArticles() (di dalam cache/, tertutup dari web). */
+    private const SITE_TOP_CACHE_DIR = 'cache/t_wizdam/trends';
+    /** [LUMERA PERF] Naikkan bila struktur data cache berubah, agar cache lama otomatis diabaikan. */
+    private const SITE_TOP_CACHE_SCHEMA = '1';
+
     /**
      * Mengambil artikel terpopuler dalam sebuah jurnal (Journal Level)
      *
@@ -80,6 +85,57 @@ class TrendsManagerDAO extends DAO {
      * @param int|null $journalLimit
      */
     public function getSiteLevelTopArticles(?int $journalLimit = 4): array {
+        // [LUMERA PERF] Hasil disimpan di cache file dan HANYA dihitung ulang
+        // bila fingerprint data berubah --
+        import('lib.wizdam.statistics.WizdamStatsDAO');
+        $fingerprint = '';
+        try {
+            $fingerprint = (new WizdamStatsDAO())->getSiteStatsFingerprint();
+        } catch (Throwable $e) {
+            $fingerprint = '';
+        }
+
+        $cacheFile = Core::getBaseDir() . '/' . self::SITE_TOP_CACHE_DIR
+            . '/site_top_articles_' . ($journalLimit === null ? 'all' : (int) $journalLimit) . '.ser';
+
+        if ($fingerprint !== '' && is_file($cacheFile)) {
+            $cached = @unserialize((string) @file_get_contents($cacheFile));
+            if (is_array($cached)
+                && ($cached['fingerprint'] ?? null) === $fingerprint
+                && ($cached['schema'] ?? null) === self::SITE_TOP_CACHE_SCHEMA
+                && isset($cached['data']) && is_array($cached['data'])) {
+                return $cached['data'];
+            }
+        }
+
+        $data = $this->_computeSiteLevelTopArticles($journalLimit);
+
+        if ($fingerprint !== '') {
+            $dir = dirname($cacheFile);
+            if (!is_dir($dir)) @mkdir($dir, 0755, true);
+            // Tulis atomik: file sementara lalu rename(), supaya pembaca
+            // paralel tidak pernah membaca file setengah jadi.
+            $tmpFile = $cacheFile . '.' . getmypid() . '.tmp';
+            $payload = serialize([
+                'fingerprint' => $fingerprint,
+                'schema' => self::SITE_TOP_CACHE_SCHEMA,
+                'data' => $data,
+            ]);
+            if (@file_put_contents($tmpFile, $payload) !== false) {
+                if (!@rename($tmpFile, $cacheFile)) @unlink($tmpFile);
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * [LUMERA PERF] Perhitungan asli getSiteLevelTopArticles() (tanpa cache).
+     * 
+     * @param int|null $journalLimit
+     * @return array
+     */
+    private function _computeSiteLevelTopArticles(?int $journalLimit): array {
         // 1. Dapatkan Jurnal Terpopuler
         $paramsJournals = [(int)ASSOC_TYPE_ARTICLE, (int)STATUS_PUBLISHED];
         $sqlJournals = "SELECT a.journal_id, SUM(m.metric) as total_journal_views
@@ -123,8 +179,7 @@ class TrendsManagerDAO extends DAO {
      * Struktur hasil PERSIS sama dengan getMostPopularArticles() (key 'views')
      * supaya bisa dipakai ulang langsung oleh WizdamTrendsManager::_formatMicroPayload()
      * tanpa perubahan apapun -- di sini 'views' berisi ANGKA DOWNLOAD, bukan views asli.
-     *
-     * FIX: $limit sekarang nullable. null = TANPA BATAS (halaman trends penuh).
+     * 
      * @param int $journalId
      * @param int|null $limit
      * @return array [$articleId => ['views' => int totalDownloads, 'date_published' => string]]
@@ -170,9 +225,7 @@ class TrendsManagerDAO extends DAO {
 
     /**
      * Mengambil artikel dengan download terbanyak dari top jurnal di sistem (Site Level).
-     *
-     * FIX: $journalLimit sekarang nullable. null = TANPA BATAS jumlah jurnal
-     * yang dipertimbangkan (halaman trends penuh level publisher/site).
+     * 
      * @param int|null $journalLimit
      * @return array [$articleId => ['views' => int totalDownloads, 'date_published' => string]]
      */
@@ -221,8 +274,7 @@ class TrendsManagerDAO extends DAO {
      * BUKAN memanggil API sitasi eksternal secara langsung di sini. Struktur
      * hasil PERSIS sama dengan getMostPopularArticles() (key 'views') supaya
      * bisa dipakai ulang langsung oleh TrendsManager::_formatMicroPayload().
-     *
-     * FIX: $limit sekarang nullable. null = TANPA BATAS (halaman trends penuh).
+     * 
      * @param int $journalId
      * @param int|null $limit
      * @return array [$articleId => ['views' => int totalCitations, 'date_published' => string]]
@@ -266,9 +318,7 @@ class TrendsManagerDAO extends DAO {
 
     /**
      * Mengambil artikel dengan sitasi terbanyak dari top jurnal di sistem (Site Level).
-     *
-     * FIX: $journalLimit sekarang nullable. null = TANPA BATAS jumlah jurnal
-     * yang dipertimbangkan (halaman trends penuh level publisher/site).
+     * 
      * @param int|null $journalLimit
      * @return array [$articleId => ['views' => int totalCitations, 'date_published' => string]]
      */

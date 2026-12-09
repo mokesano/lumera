@@ -254,12 +254,12 @@
 												{call_hook name="Templates::Issue::Issue::ArticleCoverImage"}
 												<div class="c-card__body u-display-flex u-flex-direction-column">
 													<h3 class="c-card__title" itemprop="name headline">
-														<a href="{url journal=$journal->getPath() page="article" op="view" path=$article->getBestArticleId()}" class="c-card__link u-link-inherit" itemprop="url" data-track="click" data-track-action="view article" data-track-label="link">{$article->getLocalizedTitle()|strip_unsafe_html}</a>
+														<a href="{url journal=$journal->getPath() page="article" op="view" path=$article->getBestArticleId($journal)}" class="c-card__link u-link-inherit" itemprop="url" data-track="click" data-track-action="view article" data-track-label="link">{$article->getLocalizedTitle()|strip_unsafe_html}</a>
 													</h3>
 													{if $article->getLocalizedAbstract()}
 														<div class="c-card__summary abstract-content u-mb-16 u-hide-sm-max" itemprop="description"><p>{$article->getLocalizedAbstract()|nl2br}</p></div>
 													{/if}
-													<ul class="c-author-list c-author-list--compact c-author-list--separated u-mt-auto" data-test="author-list">{assign var=authors value=$article->getAuthors()}{foreach from=$authors item=author name=authors}{assign var=fullname value=$author->getFullName()}{assign var=authorFirstName value=$author->getFirstName()}{assign var=authorMiddleName value=$author->getMiddleName()}{assign var=authorLastName value=$author->getLastName()}<li itemprop="creator" itemtype="http://schema.org/Person">{if $fullname}<span class="u-hide" itemprop="name">{$fullname|escape}</span>{if $authorFirstName !== $authorLastName}<span itemprop="name">{$authorFirstName|escape}</span>{/if}{if $authorMiddleName}<span itemprop="name">{$authorMiddleName|truncate:1:"."|escape}</span>{/if}<span itemprop="name">{$authorLastName|escape}</span>{/if}</li>{/foreach}</ul>
+													<ul class="c-author-list c-author-list--compact c-author-list--separated u-mt-auto" data-test="author-list">{assign var=articleIdKey value=$article->getId()}{if isset($articleAuthors[$articleIdKey])}{assign var=authors value=$articleAuthors[$articleIdKey]}{else}{assign var=authors value=$article->getAuthors()}{/if}{foreach from=$authors item=author name=authors}{assign var=fullname value=$author->getFullName()}{assign var=authorFirstName value=$author->getFirstName()}{assign var=authorMiddleName value=$author->getMiddleName()}{assign var=authorLastName value=$author->getLastName()}<li itemprop="creator" itemtype="http://schema.org/Person">{if $fullname}<span class="u-hide" itemprop="name">{$fullname|escape}</span>{if $authorFirstName !== $authorLastName}<span itemprop="name">{$authorFirstName|escape}</span>{/if}{if $authorMiddleName}<span itemprop="name">{$authorMiddleName|truncate:1:"."|escape}</span>{/if}<span itemprop="name">{$authorLastName|escape}</span>{/if}</li>{/foreach}</ul>
 												</div>
 											</div>
 											<div class="c-card__section c-meta">
@@ -319,7 +319,7 @@
 													<span class="total-views">Total {$article->getViews()|number_format:0|escape} views</span>
 												{/if}
 												
-												<div class="c-meta__item c-meta__item--block-at-lg u-show-lg u-show-at-lg" data-test="volume-and-page-info">{translate key="issue.vol"} {$issue->getVolume()|strip_tags|escape}, {translate key="issue.no"} {$issue->getNumber()|escape}{if $article->getPages()}, P: {$article->getPages()|escape}{else}Article {$article->getBestArticleId()|escape}{/if}</div>
+												<div class="c-meta__item c-meta__item--block-at-lg u-show-lg u-show-at-lg" data-test="volume-and-page-info">{translate key="issue.vol"} {$issue->getVolume()|strip_tags|escape}, {translate key="issue.no"} {$issue->getNumber()|escape}{if $article->getPages()}, P: {$article->getPages()|escape}{else}Article {$article->getBestArticleId($journal)|escape}{/if}</div>
 											</div>
 										</article>
 									</div>
@@ -346,12 +346,12 @@
 												{call_hook name="Templates::Issue::Issue::ArticleCoverImage"}
 												<div class="c-card__body u-display-flex u-flex-direction-column">
 													<h3 class="c-card__title" itemprop="name headline">
-														<a href="{url journal=$journal->getPath() page="article" op="view" path=$article->getBestArticleId()}" class="c-card__link u-link-inherit" itemprop="url" data-track="click" data-track-action="view article" data-track-label="link">{$article->getLocalizedTitle()|strip_unsafe_html}</a>
+														<a href="{url journal=$journal->getPath() page="article" op="view" path=$article->getBestArticleId($journal)}" class="c-card__link u-link-inherit" itemprop="url" data-track="click" data-track-action="view article" data-track-label="link">{$article->getLocalizedTitle()|strip_unsafe_html}</a>
 													</h3>
 													{if $article->getLocalizedAbstract()}
 														<div class="c-card__summary abstract-content u-mb-16 u-hide-sm-max" itemprop="description"><p>{if $showCoverPage}{$article->getLocalizedAbstract()|strip_tags|nl2br|truncate:170:"..."}{else}{$article->getLocalizedAbstract()|strip_tags|nl2br|truncate:270:"..."}{/if}</p></div>
 													{/if}
-													<ul class="c-author-list c-author-list--compact c-author-list--separated u-mt-auto" data-test="author-list">{assign var=authors value=$article->getAuthors()}{foreach from=$authors item=author name=authors}{assign var=fullname value=$author->getFullName()}{assign var=authorFirstName value=$author->getFirstName()}{assign var=authorMiddleName value=$author->getMiddleName()}{assign var=authorLastName value=$author->getLastName()}<li itemprop="creator" itemtype="http://schema.org/Person">{if $fullname}<span class="u-hide" itemprop="name">{$fullname|escape}</span>{if $authorFirstName !== $authorLastName}<span itemprop="name">{$authorFirstName|escape}</span>{/if}{if $authorMiddleName}<span itemprop="name">{$authorMiddleName|truncate:1:"."|escape}</span>{/if}<span itemprop="name">{$authorLastName|escape}</span>{/if}</li>{/foreach}</ul>
+													<ul class="c-author-list c-author-list--compact c-author-list--separated u-mt-auto" data-test="author-list">{assign var=articleIdKey value=$article->getId()}{if isset($articleAuthors[$articleIdKey])}{assign var=authors value=$articleAuthors[$articleIdKey]}{else}{assign var=authors value=$article->getAuthors()}{/if}{foreach from=$authors item=author name=authors}{assign var=fullname value=$author->getFullName()}{assign var=authorFirstName value=$author->getFirstName()}{assign var=authorMiddleName value=$author->getMiddleName()}{assign var=authorLastName value=$author->getLastName()}<li itemprop="creator" itemtype="http://schema.org/Person">{if $fullname}<span class="u-hide" itemprop="name">{$fullname|escape}</span>{if $authorFirstName !== $authorLastName}<span itemprop="name">{$authorFirstName|escape}</span>{/if}{if $authorMiddleName}<span itemprop="name">{$authorMiddleName|truncate:1:"."|escape}</span>{/if}<span itemprop="name">{$authorLastName|escape}</span>{/if}</li>{/foreach}</ul>
 												</div>
 											</div>
 											<div class="c-card__section c-meta">
@@ -397,7 +397,7 @@
 								
 												<div class="u-hide c-meta__item c-meta__item--block-at-lg u-show-lg u-show-at-lg" data-test="volume-and-page-info"><a title="{$article->getLocalizedTitle()|strip_tags|escape}"{if $galley && $galley->isHTMLGalley()} href="{url page="article" op="view" path=$article->getBestArticleId($currentJournal)|to_array:$galley->getBestGalleyId($currentJournal)|escape}"{else}href="{url page="article" op="view" path=$articlePath}"{/if}>{if $galley && $galley->isHTMLGalley()}Article {elseif $article->getLocalizedAbstract()}{translate key="article.abstract"} {else}{translate key="article.details"} view{/if} <span class="fileView">{$article->getViews()|escape} views</span></a></div>
 												
-												<div class="c-meta__item c-meta__item--block-at-lg u-show-lg u-show-at-lg" data-test="volume-and-page-info">{translate key="issue.vol"} {$issue->getVolume()|strip_tags|escape}, {translate key="issue.no"} {$issue->getNumber()|escape}{if $article->getPages()}, P: {$article->getPages()|escape}{else}Article {$article->getBestArticleId()|escape}{/if}</div>
+												<div class="c-meta__item c-meta__item--block-at-lg u-show-lg u-show-at-lg" data-test="volume-and-page-info">{translate key="issue.vol"} {$issue->getVolume()|strip_tags|escape}, {translate key="issue.no"} {$issue->getNumber()|escape}{if $article->getPages()}, P: {$article->getPages()|escape}{else}Article {$article->getBestArticleId($journal)|escape}{/if}</div>
 											</div>
 										</article>
 									</div>
