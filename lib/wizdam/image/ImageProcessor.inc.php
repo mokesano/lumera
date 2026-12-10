@@ -16,6 +16,9 @@ declare(strict_types=1);
 
 class ImageProcessor {
 
+    /**
+     * Constructor.
+     */
     public function __construct() {
         // Init
     }
