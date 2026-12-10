@@ -150,9 +150,6 @@ class ExternalFeedBlockPlugin extends BlockPlugin {
             $feedHost = $feedParts['host'] ?? '';
             $currentHost = $_SERVER['HTTP_HOST'] ?? '';
 
-            $cleanFeedHost = str_replace('www.', '', $feedHost);
-            $cleanCurrentHost = str_replace('www.', '', $currentHost);
-
             $curlOptions = [
                 CURLOPT_SSL_VERIFYHOST => 0,
                 CURLOPT_SSL_VERIFYPEER => 0,
@@ -162,7 +159,8 @@ class ExternalFeedBlockPlugin extends BlockPlugin {
                 CURLOPT_ENCODING       => '',
             ];
 
-            if ($feedHost !== '' && stripos($cleanCurrentHost, $cleanFeedHost) !== false) {
+            // [LUMERA] Pencocokan host PERSIS, sama dengan halaman homepage.
+            if (ExternalFeedPlugin::isSameHost($feedHost, $currentHost)) {
                 $serverIP = $_SERVER['SERVER_ADDR'] ?? '127.0.0.1';
                 $curlOptions[CURLOPT_RESOLVE] = [
                     $feedHost . ":443:" . $serverIP,
@@ -177,7 +175,10 @@ class ExternalFeedBlockPlugin extends BlockPlugin {
             $feed->set_feed_url($feedUrl);
             $feed->enable_order_by_date(false);
             $feed->set_cache_location(CacheManager::getFileCachePath());
-            $feed->init();
+            $initOk = $feed->init();
+
+            // [LUMERA] Kegagalan dicatat ke error log (sebelumnya dibuang diam-diam).
+            ExternalFeedPlugin::logFeedFailure($currentFeed, $feedUrl, $feed, $initOk, 'block', isset($curlOptions[CURLOPT_RESOLVE]));
 
             $recentItems = $currentFeed->getLimitItems() ? (int) $currentFeed->getRecentItems() : 0;
 

@@ -86,7 +86,7 @@
 {/if}
 
 {if $externalHomeContent}
-	<section id="{$externalFeedSectionId|escape}" class="live-area">
+	<section id="{$externalFeedSectionId|escape}" class="live-area u-mt-32">
 		<div class="row raw">
 			{$externalHomeContent}
 		</div>

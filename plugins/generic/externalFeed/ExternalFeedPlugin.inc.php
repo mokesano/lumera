@@ -255,10 +255,8 @@ class ExternalFeedPlugin extends GenericPlugin {
                 $feedParts = parse_url($feedUrl);
                 $feedHost = $feedParts['host'] ?? '';
                 
-                // [LUMERA FIX] Null-safety for $_SERVER variables
-                $currentHost = $_SERVER['HTTP_HOST'] ?? ''; 
-                $cleanFeedHost = str_replace('www.', '', $feedHost);
-                $cleanCurrentHost = str_replace('www.', '', $currentHost);
+                // [LUMERA] Null-safety for $_SERVER variables
+                $currentHost = $_SERVER['HTTP_HOST'] ?? '';
 
                 $curlOptions = [
                     CURLOPT_SSL_VERIFYHOST => 0, 
@@ -269,7 +267,8 @@ class ExternalFeedPlugin extends GenericPlugin {
                     CURLOPT_ENCODING       => '',
                 ];
 
-                if ($feedHost !== '' && stripos($cleanCurrentHost, $cleanFeedHost) !== false) {
+                // [LUMERA] Pencocokan host PERSIS (lihat isSameHost()).
+                if (self::isSameHost($feedHost, $currentHost)) {
                     $serverIP = $_SERVER['SERVER_ADDR'] ?? '127.0.0.1';
                     $curlOptions[CURLOPT_RESOLVE] = [
                         $feedHost . ":443:" . $serverIP,
@@ -284,7 +283,10 @@ class ExternalFeedPlugin extends GenericPlugin {
                 $feed->set_feed_url($feedUrl);
                 $feed->set_cache_location(CacheManager::getFileCachePath());
                 $feed->enable_order_by_date(false);
-                $feed->init();
+                $initOk = $feed->init();
+
+                // [LUMERA] Kegagalan dicatat ke error log (sebelumnya dibuang diam-diam).
+                self::logFeedFailure($currentFeed, $feedUrl, $feed, $initOk, 'homepage', isset($curlOptions[CURLOPT_RESOLVE]));
 
                 if (empty($sectionIdSlug)) {
                     $rawTitle = (string) $currentFeed->getLocalizedTitle(); 
@@ -539,6 +541,82 @@ class ExternalFeedPlugin extends GenericPlugin {
                 $templateMgr->display($this->getTemplatePath() . 'templates/externalFeeds.tpl');
                 return true;
         }
+    }
+
+    /**
+     * [LUMERA] Apakah host feed SAMA PERSIS dengan host situs ini.
+     * Hanya awalan "www." dan nomor port yang diabaikan; huruf besar/kecil
+     * diabaikan. Subdomain atau domain induk TIDAK dianggap sama:
+     *   journals.sangia.org vs www.sangia.org  -> false
+     *   journals.sangia.org vs journals.sangia.org:443 -> true
+     * @param string $feedHost
+     * @param string $currentHost
+     * @return bool
+     */
+    public static function isSameHost(string $feedHost, string $currentHost): bool {
+        $normalize = static function (string $host): string {
+            $host = strtolower(trim($host));
+            $host = preg_replace('/:\d+$/', '', $host);
+            $host = rtrim((string) $host, '.');
+            if (strpos($host, 'www.') === 0) {
+                $host = substr($host, 4);
+            }
+            return $host;
+        };
+        $a = $normalize($feedHost);
+        $b = $normalize($currentHost);
+        return $a !== '' && $b !== '' && $a === $b;
+    }
+
+    /**
+     * [LUMERA] Catat kegagalan pengambilan feed ke error log PHP, berisi
+     * jurnal, ID & URL feed, error SimplePie (memuat kode HTTP bila ada),
+     * dan apakah koneksi dipaksa ke IP server ini.
+     *
+     * Dibatasi maksimal SATU entri per feed per 10 menit (penanda di
+     * cache/t_wizdam/externalFeed/) karena feed diambil ulang setiap render
+     * halaman; tanpa pembatas, satu feed bermasalah membanjiri error log.
+     *
+     * @param ExternalFeed $externalFeed
+     * @param string $feedUrl
+     * @param SimplePie $simplePie
+     * @param bool $initOk Hasil SimplePie::init()
+     * @param string $context 'homepage' atau 'block'
+     * @param bool $pinnedToServer True bila CURLOPT_RESOLVE ke SERVER_ADDR dipakai
+     * @return void
+     */
+    public static function logFeedFailure($externalFeed, string $feedUrl, $simplePie, bool $initOk, string $context, bool $pinnedToServer): void {
+        $error = $simplePie->error();
+        if ($initOk && empty($error)) {
+            return;
+        }
+        $errorText = is_array($error) ? implode('; ', array_filter(array_map('strval', $error))) : (string) $error;
+        if ($errorText === '') {
+            $errorText = 'SimplePie::init() gagal tanpa pesan error';
+        }
+
+        $feedId = (int) $externalFeed->getId();
+        $markerDir = Core::getBaseDir() . '/cache/t_wizdam/externalFeed';
+        $markerFile = $markerDir . '/fail_' . $feedId . '.log';
+        $now = time();
+        if (is_file($markerFile) && ($now - (int) @filemtime($markerFile)) < 600) {
+            return;
+        }
+        if (!is_dir($markerDir)) {
+            @mkdir($markerDir, 0755, true);
+        }
+        @touch($markerFile, $now);
+
+        $journalId = (int) $externalFeed->getJournalId();
+        error_log(sprintf(
+            '[Lumera ExternalFeed] Gagal mengambil feed #%d (jurnal %d, %s) %s : %s%s',
+            $feedId,
+            $journalId,
+            $context,
+            $feedUrl,
+            $errorText,
+            $pinnedToServer ? ' [koneksi dipaksa ke SERVER_ADDR ' . ($_SERVER['SERVER_ADDR'] ?? '127.0.0.1') . ']' : ''
+        ));
     }
 
 }
