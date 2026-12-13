@@ -288,6 +288,11 @@ class ExternalFeedPlugin extends GenericPlugin {
                 // [LUMERA] Kegagalan dicatat ke error log (sebelumnya dibuang diam-diam).
                 self::logFeedFailure($currentFeed, $feedUrl, $feed, $initOk, 'homepage', isset($curlOptions[CURLOPT_RESOLVE]));
 
+                // [LUMERA] Tampilkan feed HANYA bila pengambilan berhasil.
+                if (!$initOk || $feed->error()) {
+                    continue;
+                }
+
                 if (empty($sectionIdSlug)) {
                     $rawTitle = (string) $currentFeed->getLocalizedTitle(); 
                     $slug = PKPString::strtolower($rawTitle); 
@@ -313,13 +318,6 @@ class ExternalFeedPlugin extends GenericPlugin {
 
             if (!empty($processedFeeds)) {
                 $templateManager = $args[0];
-                // [FIX] SEBELUMNYA: getBaseUrl() . '/' . getStyleSheetFile()
-                // -- kalau custom stylesheet ada, itu path FILESYSTEM
-                // (storage/uploads/journals/{id}/...) ditempel jadi URL,
-                // salah. SEKARANG: kalau custom stylesheet ADA, pakai URL
-                // semantik opaque AssetFileRouter; kalau TIDAK (fallback ke
-                // default plugin), tetap dilayani langsung (default.css
-                // adalah aset statis plugin sungguhan, bukan upload jurnal).
                 $journalForStyle = $request->getJournal();
                 $hasCustomStyleSheet = $journalForStyle && is_array(
                     $this->getSetting((int) $journalForStyle->getId(), 'externalFeedStyleSheet')
@@ -327,10 +325,7 @@ class ExternalFeedPlugin extends GenericPlugin {
                 $styleSheetUrl = $hasCustomStyleSheet
                     ? $request->getBasePath() . '/assets/files/externalFeedStyle/' . $journalForStyle->getId()
                     : $request->getBaseUrl() . '/' . $this->getDefaultStyleSheetFile();
-                $templateManager->addStyleSheet(
-                    'externalFeedHomepageCss',
-                    $styleSheetUrl
-                );
+                $templateManager->addStyleSheet($styleSheetUrl);
                 $templateManager->assign('processedExternalFeeds', $processedFeeds);
                 $templateManager->assign('externalFeedSectionId', $sectionIdSlug);
 

@@ -180,6 +180,11 @@ class ExternalFeedBlockPlugin extends BlockPlugin {
             // [LUMERA] Kegagalan dicatat ke error log (sebelumnya dibuang diam-diam).
             ExternalFeedPlugin::logFeedFailure($currentFeed, $feedUrl, $feed, $initOk, 'block', isset($curlOptions[CURLOPT_RESOLVE]));
 
+            // [LUMERA] Tampilkan feed HANYA bila pengambilan berhasil.
+            if (!$initOk || $feed->error()) {
+                continue;
+            }
+
             $recentItems = $currentFeed->getLimitItems() ? (int) $currentFeed->getRecentItems() : 0;
 
             if ($feed->get_item_quantity() > 0) {
@@ -194,10 +199,9 @@ class ExternalFeedBlockPlugin extends BlockPlugin {
             return '';
         }
 
-        $templateMgr->addStyleSheet(
-            'externalFeedBlockCss',
-            $request->getBaseUrl() . '/' . $this->getPluginPath() . '/css/externalFeedBlock.css'
-        );
+        // [LUMERA] addStyleSheet() (#sidebarExternalFeed)
+        // berada di css/externalFeed.css milik plugin ini.
+        $templateMgr->addStyleSheet($request->getBaseUrl() . '/' . $this->getPluginPath() . '/css/externalFeed.css');
         $templateMgr->assign('externalFeeds', $externalFeeds);
 
         return $templateMgr->fetch(
