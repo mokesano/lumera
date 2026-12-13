@@ -144,7 +144,7 @@ class ExternalFeedBlockPlugin extends BlockPlugin {
                 continue;
             }
 
-            $feed = new SimplePie();
+            $feed = new SimplePie\SimplePie();
             $feedUrl = (string) $currentFeed->getUrl();
             $feedParts = parse_url($feedUrl);
             $feedHost = $feedParts['host'] ?? '';
@@ -199,8 +199,7 @@ class ExternalFeedBlockPlugin extends BlockPlugin {
             return '';
         }
 
-        // [LUMERA] addStyleSheet() (#sidebarExternalFeed)
-        // berada di css/externalFeed.css milik plugin ini.
+        // [LUMERA] StyleSheet() di css/externalFeed.css milik plugin ini.
         $templateMgr->addStyleSheet($request->getBaseUrl() . '/' . $this->getPluginPath() . '/css/externalFeed.css');
         $templateMgr->assign('externalFeeds', $externalFeeds);
 

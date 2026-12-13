@@ -50,7 +50,7 @@ class ExternalFeedPlugin extends GenericPlugin {
         if ($success) {
             $this->import('ExternalFeedDAO');
             
-            // [LUMERA FIX] Standard DAO registration. The anonymous hook was fundamentally flawed.
+            // Standard DAO registration. The anonymous hook was fundamentally flawed.
             $externalFeedDao = new ExternalFeedDAO($this->getName());
             DAORegistry::registerDAO('ExternalFeedDAO', $externalFeedDao);
 
@@ -250,7 +250,7 @@ class ExternalFeedPlugin extends GenericPlugin {
                     continue;
                 }
 
-                $feed = new SimplePie(); // @deprecated since SimplePie 1.7.0, use "SimplePie\SimplePie" instead
+                $feed = new SimplePie\SimplePie(); // @deprecated since SimplePie 1.7.0, use "SimplePie\SimplePie" instead
                 $feedUrl = (string) $currentFeed->getUrl();
                 $feedParts = parse_url($feedUrl);
                 $feedHost = $feedParts['host'] ?? '';
@@ -285,7 +285,7 @@ class ExternalFeedPlugin extends GenericPlugin {
                 $feed->enable_order_by_date(false);
                 $initOk = $feed->init();
 
-                // [LUMERA] Kegagalan dicatat ke error log (sebelumnya dibuang diam-diam).
+                // [LUMERA] Kegagalan dicatat ke error log.
                 self::logFeedFailure($currentFeed, $feedUrl, $feed, $initOk, 'homepage', isset($curlOptions[CURLOPT_RESOLVE]));
 
                 // [LUMERA] Tampilkan feed HANYA bila pengambilan berhasil.
@@ -567,11 +567,6 @@ class ExternalFeedPlugin extends GenericPlugin {
      * [LUMERA] Catat kegagalan pengambilan feed ke error log PHP, berisi
      * jurnal, ID & URL feed, error SimplePie (memuat kode HTTP bila ada),
      * dan apakah koneksi dipaksa ke IP server ini.
-     *
-     * Dibatasi maksimal SATU entri per feed per 10 menit (penanda di
-     * cache/t_wizdam/externalFeed/) karena feed diambil ulang setiap render
-     * halaman; tanpa pembatas, satu feed bermasalah membanjiri error log.
-     *
      * @param ExternalFeed $externalFeed
      * @param string $feedUrl
      * @param SimplePie $simplePie
@@ -591,17 +586,6 @@ class ExternalFeedPlugin extends GenericPlugin {
         }
 
         $feedId = (int) $externalFeed->getId();
-        $markerDir = Core::getBaseDir() . '/cache/t_wizdam/externalFeed';
-        $markerFile = $markerDir . '/fail_' . $feedId . '.log';
-        $now = time();
-        if (is_file($markerFile) && ($now - (int) @filemtime($markerFile)) < 600) {
-            return;
-        }
-        if (!is_dir($markerDir)) {
-            @mkdir($markerDir, 0755, true);
-        }
-        @touch($markerFile, $now);
-
         $journalId = (int) $externalFeed->getJournalId();
         error_log(sprintf(
             '[Lumera ExternalFeed] Gagal mengambil feed #%d (jurnal %d, %s) %s : %s%s',
