@@ -6,7 +6,7 @@ declare(strict_types=1);
  * 
  * Copyright (c) 2017-2026 Sangia Lumera Publishing.
  * Copyright (c) 2024-2026 Rochmady and Code Lumera Team.
- * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING
+ * Distributed under the GNU GPL v3.
  *
  * @class WebFeedPlugin
  * @ingroup plugins_block_webFeed
@@ -99,6 +99,7 @@ class WebFeedPlugin extends GenericPlugin {
             return false;
         }
 
+        // Lumera Singleton Fallback
         $request = Application::get()->getRequest();
         $router = $request->getRouter();
         if (!($router instanceof PKPPageRouter)) {
@@ -132,12 +133,13 @@ class WebFeedPlugin extends GenericPlugin {
             $additionalHeadData = (string) $templateManager->get_template_vars('additionalHeadData');
             $baseUrl = rtrim((string) $currentJournal->getUrl(), '/');
 
+            // [WIZDAM] URL publik feed/* (proxy WebFeedHandler), bukan gateway.
             $feedUrl1 = '<link rel="alternate" type="application/atom+xml" title="' . $journalTitle .
-                        ' (atom+xml)" href="' . $baseUrl . '/gateway/plugin/WebFeedGatewayPlugin/atom" />';
+                        ' (atom+xml)" href="' . $baseUrl . '/feed/atom" />';
             $feedUrl2 = '<link rel="alternate" type="application/rdf+xml" title="' . $journalTitle .
-                        ' (rdf+xml)" href="' . $baseUrl . '/gateway/plugin/WebFeedGatewayPlugin/rss" />';
+                        ' (rdf+xml)" href="' . $baseUrl . '/feed/rss" />';
             $feedUrl3 = '<link rel="alternate" type="application/rss+xml" title="' . $journalTitle .
-                        ' (rss+xml)" href="' . $baseUrl . '/gateway/plugin/WebFeedGatewayPlugin/rss2" />';
+                        ' (rss+xml)" href="' . $baseUrl . '/feed/rss2" />';
 
             $templateManager->assign('additionalHeadData',
                 $additionalHeadData . "\n\t" . $feedUrl1 . "\n\t" . $feedUrl2 . "\n\t" . $feedUrl3
@@ -159,31 +161,26 @@ class WebFeedPlugin extends GenericPlugin {
         }
 
         $page = $args[0];
-        $op   = $args[1];
+        $op =& $args[1];
 
         if ($page !== 'feed') {
             return false;
         }
 
-        // Lumera Singleton Fallback
-        $request = Application::get()->getRequest();
-
-        // [WIZDAM] Replace deprecated static Request::redirect with instance method
-        switch ($op) {
-            case 'atom':
-                $request->redirect(null, 'gateway', 'plugin', ['WebFeedGatewayPlugin', 'atom']);
-                break;
-            case 'rss':
-                $request->redirect(null, 'gateway', 'plugin', ['WebFeedGatewayPlugin', 'rss']);
-                break;
-            case 'rss2':
-                $request->redirect(null, 'gateway', 'plugin', ['WebFeedGatewayPlugin', 'rss2']);
-                break;
-            default:
-                $request->redirect(null, 'index');
+        // [WIZDAM] Proxy tanpa redirect: halaman feed/* ditangani
+        // WebFeedHandler (di dalam plugin, tanpa folder pages/feed), yang
+        // menyajikan feed langsung lewat WebFeedGatewayPlugin::fetch().
+        // Format tak dikenal -> index (redirect beranda, seperti perilaku lama).
+        if (!in_array($op, ['rss', 'rss2', 'atom'], true)) {
+            $op = 'index';
         }
 
-        return false;
+        if (!defined('HANDLER_CLASS')) {
+            define('HANDLER_CLASS', 'WebFeedHandler');
+        }
+        $this->import('WebFeedHandler');
+
+        return true;
     }
 
     /**
