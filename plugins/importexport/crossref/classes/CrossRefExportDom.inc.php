@@ -79,6 +79,10 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         $bodyNode = XMLCustomWriter::createElement($doc, 'body');
         XMLCustomWriter::appendChild($rootElement, $bodyNode);
 
+        // [WIZDAM] Satu <journal> per issue: journal_metadata + journal_issue
+        // ditulis sekali, semua journal_article issue itu di bawahnya.
+        $journalNodesByIssue = [];
+
         foreach ($objects as $object) {
             // Retrieve required publication objects.
             $pubObjects = $this->retrievePublicationObjects($object);
@@ -89,12 +93,12 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
                 $articlesByIssue = $pubObjects['articlesByIssue'] ?? [];
                 foreach ($articlesByIssue as $articleItem) {
                     if ($articleItem->getPubId('doi')) {
-                        $this->_appendArticleXML($doc, $journal, $issue, $articleItem, $bodyNode);
+                        $this->_appendArticleXML($doc, $journal, $issue, $articleItem, $bodyNode, $journalNodesByIssue);
                     }
                 }
             } elseif ($object instanceof PublishedArticle && $article) {
                 if ($article->getPubId('doi')) {
-                    $this->_appendArticleXML($doc, $journal, $issue, $article, $bodyNode);
+                    $this->_appendArticleXML($doc, $journal, $issue, $article, $bodyNode, $journalNodesByIssue);
                 }
             }
         }
@@ -175,7 +179,10 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         // DOI batch ID is a simple tracking ID: initials + timestamp
         $initials = (string) $journal->getSetting('initials', $journal->getPrimaryLocale());
         XMLCustomWriter::createChildWithText($doc, $head, 'doi_batch_id', $initials . '_' . time());
-        XMLCustomWriter::createChildWithText($doc, $head, 'timestamp', (string) time());
+        $microtime = microtime(true);
+        $timestamp = date('YmdHis', (int) $microtime)
+            . sprintf('%03d', (int) (($microtime - floor($microtime)) * 1000));
+        XMLCustomWriter::createChildWithText($doc, $head, 'timestamp', $timestamp);
 
         $journalId = (int) $journal->getId();
         $plugin = $this->_plugin;
@@ -235,25 +242,36 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
      * @param PublishedArticle $article
      * @param object $bodyNode
      */
-    public function _appendArticleXML($doc, $journal, $issue, $article, $bodyNode) {
+    public function _appendArticleXML($doc, $journal, $issue, $article, $bodyNode, array &$journalNodesByIssue = []) {
         $sectionId = (int) $article->getSectionId();
         /** @var SectionDAO $sectionDao */
         $sectionDao = DAORegistry::getDAO('SectionDAO');
         $section = $sectionDao->getSection($sectionId);
 
-        // Create the journal node
-        $journalNode = XMLCustomWriter::createElement($doc, 'journal');
-        $journalMetadataNode = $this->_generateJournalMetadataDom($doc, $journal);
-        XMLCustomWriter::appendChild($journalNode, $journalMetadataNode);
+        // [WIZDAM] Pakai ulang <journal> milik issue yang sama bila sudah
+        // dibuat di batch ini (lihat generate()).
+        $issueKey = $issue ? (int) $issue->getId() : 0;
+        if ($issueKey > 0 && isset($journalNodesByIssue[$issueKey])) {
+            $journalNode = $journalNodesByIssue[$issueKey];
+        } else {
+            // Create the journal node
+            $journalNode = XMLCustomWriter::createElement($doc, 'journal');
+            $journalMetadataNode = $this->_generateJournalMetadataDom($doc, $journal);
+            XMLCustomWriter::appendChild($journalNode, $journalMetadataNode);
 
-        // Create the journal_issue node
-        $journalIssueNode = $this->_generateJournalIssueDom($doc, $journal, $issue, $section, $article);
-        XMLCustomWriter::appendChild($journalNode, $journalIssueNode);
+            // Create the journal_issue node
+            $journalIssueNode = $this->_generateJournalIssueDom($doc, $journal, $issue, $section, $article);
+            XMLCustomWriter::appendChild($journalNode, $journalIssueNode);
+
+            XMLCustomWriter::appendChild($bodyNode, $journalNode);
+            if ($issueKey > 0) {
+                $journalNodesByIssue[$issueKey] = $journalNode;
+            }
+        }
 
         // Create the article node
         $journalArticleNode = $this->_generateJournalArticleDom($doc, $journal, $issue, $section, $article);
         XMLCustomWriter::appendChild($journalNode, $journalArticleNode);
-        XMLCustomWriter::appendChild($bodyNode, $journalNode);
     }
 
     /**
@@ -358,17 +376,7 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
 
         /* Titles */
         // [WIZDAM BUGFIX] SEBELUMNYA judul dikirim APA ADANYA (termasuk
-        // markup HTML mentah seperti <i>...</i> untuk nama spesies latin,
-        // umum di judul artikel biologi/kelautan) ke createChildWithText()
-        // -- yang membuatnya jadi SATU text node polos. Saat diserialisasi,
-        // DOMDocument otomatis meng-escape karakter < dan > demi keamanan
-        // (perilaku XML yang benar untuk TEXT NODE) -- tapi hasilnya
-        // <i>Lysiosquillina maculata</i> tampil sebagai TEKS LITERAL
-        // "&lt;i&gt;Lysiosquillina maculata&lt;/i&gt;", bukan miring.
-        // Diperbaiki lewat _appendFaceMarkup() -- mengonversi markup AMAN
-        // (i/b/sub/sup, sesuai "face markup" yang didukung skema Crossref)
-        // jadi ELEMEN XML SUNGGUHAN (mixed content), bukan teks polos yang
-        // di-escape ATAU dihapus begitu saja.
+        // markup HTML mentah seperti <i>...</i> untuk nama spesies latin.
         $titlesNode = XMLCustomWriter::createElement($doc, 'titles');
         $titleNode = XMLCustomWriter::createElement($doc, 'title');
         $this->_appendFaceMarkup($doc, $titleNode, (string) $article->getTitle($article->getLocale()));
@@ -389,15 +397,13 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         XMLCustomWriter::appendChild($journalArticleNode, $contributorsNode);
 
         /* Abstracts */
-        // [WIZDAM] Sama seperti title di atas -- _appendFaceMarkup()
-        // dipakai di sini juga (menggantikan strip_tags() polos yang
-        // SEBELUMNYA menghapus SEMUA markup, termasuk yang seharusnya
-        // dipertahankan seperti nama spesies miring di abstrak).
         $abstract = $article->getAbstract($journal->getPrimaryLocale());
         if (!empty($abstract)) {
             $abstractNode = XMLCustomWriter::createElement($doc, 'jats:abstract');
             $abstractPNode = XMLCustomWriter::createElement($doc, 'jats:p');
-            $this->_appendFaceMarkup($doc, $abstractPNode, (string) $abstract);
+            // [WIZDAM] Mode JATS: di dalam jats:p skema 4.3.6 hanya menerima
+            // jats:italic/jats:bold/jats:sub/jats:sup/... -- <i> Crossref
+            $this->_appendFaceMarkup($doc, $abstractPNode, (string) $abstract, true);
             XMLCustomWriter::appendChild($abstractNode, $abstractPNode);
             XMLCustomWriter::appendChild($journalArticleNode, $abstractNode);
         }
@@ -434,15 +440,7 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
             }
         }
 
-        /* License URL -- dibangun sebagai NODE dulu, TIDAK langsung
-         * di-append. Skema 4.3.6 mendefinisikan <crossmark> dan
-         * <ai:program> sebagai <xsd:choice> -- SALING EKSKLUSIF sebagai
-         * saudara langsung journal_article. Kalau Crossmark aktif
-         * (kebijakan DOI sudah dikonfigurasi), node lisensi ini
-         * dipindahkan ke DALAM <crossmark><custom_metadata> oleh
-         * _generateCrossmarkDom() di bawah -- BUKAN di-append langsung
-         * di sini. Kalau Crossmark belum dikonfigurasi, node ini tetap
-         * berdiri sendiri seperti perilaku asli (tidak ada regresi). */
+        /* License URL */
         $licenseUrl = $article->getLicenseUrl();
         $licenseNode = null;
         if (!empty($licenseUrl)) {
@@ -451,27 +449,14 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
             XMLCustomWriter::createChildWithText($doc, $licenseNode, 'ai:license_ref', (string) $licenseUrl);
         }
 
-        // [WIZDAM] fr:program (FundRef) -- SAMA PERSIS posisinya dengan
-        // ai:program dalam xsd:choice skema 4.3.6 (dikonfirmasi lewat
-        // dokumentasi resmi Crossref: fr:program dan ai:program adalah
-        // SATU xsd:sequence bersama, alternatif terhadap <crossmark>).
-        // Dibangun sebagai node terpisah dulu -- ditempatkan oleh
-        // _generateCrossmarkDom() di bawah, TEPAT seperti licenseNode.
+        // fr:program (FundRef)
         $fundRefNode = $this->_generateFundRefDom($doc, $article);
 
-        // [WIZDAM] Crossmark -- lihat _generateCrossmarkDom() untuk detail
-        // lengkap. Mengembalikan null kalau kebijakan Crossmark belum
-        // dikonfigurasi Publisher (wizdam_doi_crossmark_policy_doi kosong)
-        // -- dalam kasus itu, $licenseNode dan $fundRefNode (kalau ada)
-        // di-append berdiri sendiri seperti perilaku asli, TIDAK ADA
-        // REGRESI untuk instalasi yang belum mengisi pengaturan ini.
+        // Crossmark
         $crossmarkNode = $this->_generateCrossmarkDom($doc, $journal, $article, $licenseNode, $fundRefNode);
         if ($crossmarkNode) {
             XMLCustomWriter::appendChild($journalArticleNode, $crossmarkNode);
         } else {
-            // [WIZDAM] Tanpa Crossmark, fr:program dan ai:program tetap
-            // SATU xsd:sequence bersama -- urutan fr: SEBELUM ai: (sesuai
-            // urutan deklarasi elemen dalam skema).
             if ($fundRefNode) {
                 XMLCustomWriter::appendChild($journalArticleNode, $fundRefNode);
             }
@@ -490,12 +475,7 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         $DOIdataNode = $this->_generateDOIdataDom($doc, (string) $article->getPubId('doi'), $articleUrl, $galleys);
         XMLCustomWriter::appendChild($journalArticleNode, $DOIdataNode);
 
-        // [WIZDAM] Sitasi (referensi) artikel -- diikutsertakan kalau
-        // penulis/editor sudah menginput daftar sitasi untuk artikel ini
-        // (lewat editor sitasi di halaman submission), terlepas deposit
-        // ini dijalankan otomatis (Acron/CrossrefInfoSender) maupun
-        // manual (export lewat halaman plugin). Lihat _generateCitationListDom()
-        // untuk detail pemetaan ke skema Crossref.
+        // Sitasi (referensi) artikel
         $citationListNode = $this->_generateCitationListDom($doc, $article);
         if ($citationListNode) {
             XMLCustomWriter::appendChild($journalArticleNode, $citationListNode);
@@ -524,13 +504,7 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         $funderDao = DAORegistry::getDAO('ArticleFunderDAO');
         $funders = $funderDao->getByArticleId((int) $article->getId())->toArray();
 
-        // [WIZDAM] sponsor (field lama, bebas format) -- diikutsertakan
-        // BERDAMPINGAN dengan funders terstruktur, TIDAK saling
-        // meniadakan. Dimasukkan sebagai SATU fundgroup TAMBAHAN
-        // (funder_name = teks sponsor apa adanya, tanpa award_number)
-        // -- bukan menggantikan funders yang sudah ada, murni entri
-        // ekstra supaya artikel yang belum sempat "dipindahkan" lewat
-        // tombol migrateSponsorToFunder tetap ikut ter-deposit.
+        // sponsor (field lama, bebas format)
         $sponsorText = trim((string) $article->getLocalizedSponsor());
 
         if (empty($funders) && $sponsorText === '') {
@@ -700,14 +674,6 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
 
         $customMetadataNode = XMLCustomWriter::createElement($doc, 'custom_metadata');
 
-        if ($fundRefNode) {
-            XMLCustomWriter::appendChild($customMetadataNode, $fundRefNode);
-        }
-
-        if ($licenseNode) {
-            XMLCustomWriter::appendChild($customMetadataNode, $licenseNode);
-        }
-
         /** @var ArticleDAO $articleDao */
         $articleDao = DAORegistry::getDAO('ArticleDAO');
         $timeline = $articleDao->getEditorialTimeline((int) $article->getId());
@@ -724,6 +690,14 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         $publishedOnline = $article->getDatePublished();
         if (!empty($publishedOnline)) {
             $this->_appendPublicationHistoryAssertion($doc, $customMetadataNode, 'published_online', 'Published Online', $publishedOnline, $order++);
+        }
+
+        if ($fundRefNode) {
+            XMLCustomWriter::appendChild($customMetadataNode, $fundRefNode);
+        }
+
+        if ($licenseNode) {
+            XMLCustomWriter::appendChild($customMetadataNode, $licenseNode);
         }
 
         XMLCustomWriter::appendChild($crossmarkNode, $customMetadataNode);
@@ -780,11 +754,16 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
      *     dalam satu batch terkena).
      * (2) abstract -- strip_tags() polos, MENGHAPUS SELURUH markup
      *     termasuk yang seharusnya dipertahankan (nama spesies miring).
+     * [WIZDAM] $jats = true dipakai untuk isi <jats:p> (abstrak): tag
+     * dipetakan ke elemen JATS (jats:italic, jats:bold, jats:sub,
+     * jats:sup, jats:underline, jats:sc), karena face markup Crossref
+     * (<i>, <b>, ...) tidak sah di dalam jats:p.
      * @param object $doc
      * @param object $parentNode
      * @param string $html
+     * @param bool $jats
      */
-    private function _appendFaceMarkup($doc, $parentNode, $html) {
+    private function _appendFaceMarkup($doc, $parentNode, $html, $jats = false) {
         $html = (string) $html;
         if (trim($html) === '') {
             return;
@@ -797,6 +776,10 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         $html = preg_replace('/<\s*\/\s*strong\s*>/i', '</b>', $html);
 
         $allowedTags = ['i', 'b', 'sub', 'sup', 'u', 'scp'];
+        $jatsTagMap = [
+            'i' => 'jats:italic', 'b' => 'jats:bold', 'sub' => 'jats:sub',
+            'sup' => 'jats:sup', 'u' => 'jats:underline', 'scp' => 'jats:sc',
+        ];
         $pattern = '/<(' . implode('|', $allowedTags) . ')>(.*?)<\/\1>/is';
 
         $lastPos = 0;
@@ -806,20 +789,20 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
             foreach ($matches[0] as $i => $fullMatch) {
                 $matchText = $fullMatch[0];
                 $matchPos = $fullMatch[1];
-                $tag = $matches[1][$i][0];
+                $tag = strtolower($matches[1][$i][0]);
                 $inner = $matches[2][$i][0];
 
                 if ($matchPos > $lastPos) {
                     $plainBefore = $this->_stripKnownHtmlTagsOnly(substr($html, $lastPos, $matchPos - $lastPos));
                     if ($plainBefore !== '') {
-                        XMLCustomWriter::appendChild($parentNode, XMLCustomWriter::createTextNode($doc, PKPString::html2utf($plainBefore)));
+                        XMLCustomWriter::appendChild($parentNode, $this->_createFaceTextNode($doc, PKPString::html2utf($plainBefore)));
                     }
                 }
 
                 $innerPlain = $this->_stripKnownHtmlTagsOnly($inner);
                 if ($innerPlain !== '') {
-                    $tagNode = XMLCustomWriter::createElement($doc, $tag);
-                    XMLCustomWriter::appendChild($tagNode, XMLCustomWriter::createTextNode($doc, PKPString::html2utf($innerPlain)));
+                    $tagNode = XMLCustomWriter::createElement($doc, $jats ? $jatsTagMap[$tag] : $tag);
+                    XMLCustomWriter::appendChild($tagNode, $this->_createFaceTextNode($doc, PKPString::html2utf($innerPlain)));
                     XMLCustomWriter::appendChild($parentNode, $tagNode);
                 }
 
@@ -830,9 +813,38 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         if ($lastPos < strlen($html)) {
             $plainAfter = $this->_stripKnownHtmlTagsOnly(substr($html, $lastPos));
             if ($plainAfter !== '') {
-                XMLCustomWriter::appendChild($parentNode, XMLCustomWriter::createTextNode($doc, PKPString::html2utf($plainAfter)));
+                XMLCustomWriter::appendChild($parentNode, $this->_createFaceTextNode($doc, PKPString::html2utf($plainAfter)));
             }
         }
+    }
+
+    /**
+     * [WIZDAM] Text node untuk mixed content (title/abstract) yang
+     * MEMPERTAHANKAN spasi di tepi potongan teks. XMLCustomWriter::
+     * createTextNode() memanggil Core::cleanVar() yang men-trim, sehingga
+     * "fruit <i>Sonneratia</i> with" menjadi "fruit<i>Sonneratia</i>with".
+     * Sanitasi cleanVar() (UTF-8, karakter kontrol) tetap dipakai; hanya
+     * satu spasi di awal/akhir yang dikembalikan bila aslinya ada.
+     * @param object $doc
+     * @param string $text
+     * @return object
+     */
+    private function _createFaceTextNode($doc, $text) {
+        $text = (string) $text;
+        $lead = preg_match('/^\s/', $text) === 1;
+        $trail = preg_match('/\s$/', $text) === 1;
+        $clean = Core::cleanVar($text);
+        if ($clean === '') {
+            $value = ($lead || $trail) ? ' ' : '';
+        } else {
+            $value = ($lead ? ' ' : '') . $clean . ($trail ? ' ' : '');
+        }
+        if (method_exists($doc, 'createTextNode')) {
+            return $doc->createTextNode($value);
+        }
+        $node = new XMLNode();
+        $node->setValue($value);
+        return $node;
     }
 
     /**
@@ -998,24 +1010,7 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         XMLCustomWriter::createChildWithText($doc, $authorNode, 'given_name', $firstName . $middleName);
         XMLCustomWriter::createChildWithText($doc, $authorNode, 'surname', ucfirst((string) $author->getLastName()));
 
-        // [WIZDAM] Afiliasi penulis -- elemen <affiliation> skema 4.3.6
-        // adalah TEKS POLOS SEDERHANA (bukan struktur <affiliations>
-        // <institution> yang baru mulai skema 5.3+ -- lihat dokumentasi
-        // resmi Crossref: "replace <affiliation> tag with <affiliations>
-        // tag ... changes from 4.8.1" ke versi 5.3.1). Codebase ini
-        // memakai 4.3.6, jadi sengaja TIDAK memakai struktur
-        // <affiliations><institution> yang lebih baru.
-        //
-        // Urutan elemen WAJIB sesuai XSD 4.3.6: given_name, surname,
-        // suffix, affiliation, ORCID -- affiliation HARUS sebelum ORCID.
-        //
-        // Teks afiliasi dibangun lewat _buildAuthorAffiliationText() --
-        // logika PERSIS SAMA dengan PKPAuthor::buildAffiliationMap()
-        // (dipakai halaman artikel publik) supaya konsisten: baris
-        // afiliasi dipecah per baris baru, dan NEGARA dari field Country
-        // terpisah (CountryDAO) ditambahkan ke baris TERAKHIR -- bukan
-        // cuma mengandalkan teks yang diketik manual, yang mungkin lupa
-        // menyertakan negara.
+        // Afiliasi penulis
         $affiliation = $this->_buildAuthorAffiliationText($author);
         if ($affiliation !== '') {
             XMLCustomWriter::createChildWithText($doc, $authorNode, 'affiliation', $affiliation);
