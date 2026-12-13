@@ -248,7 +248,7 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         $sectionDao = DAORegistry::getDAO('SectionDAO');
         $section = $sectionDao->getSection($sectionId);
 
-        // [WIZDAM] Pakai ulang <journal> milik issue yang sama bila sudah
+        // Pakai ulang <journal> milik issue yang sama bila sudah
         // dibuat di batch ini (lihat generate()).
         $issueKey = $issue ? (int) $issue->getId() : 0;
         if ($issueKey > 0 && isset($journalNodesByIssue[$issueKey])) {
@@ -375,7 +375,6 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         XMLCustomWriter::setAttribute($journalArticleNode, 'metadata_distribution_opts', 'any');
 
         /* Titles */
-        // [WIZDAM BUGFIX] SEBELUMNYA judul dikirim APA ADANYA (termasuk
         // markup HTML mentah seperti <i>...</i> untuk nama spesies latin.
         $titlesNode = XMLCustomWriter::createElement($doc, 'titles');
         $titleNode = XMLCustomWriter::createElement($doc, 'title');
@@ -490,11 +489,7 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
     }
 
     /**
-     * Generate elemen fr:program (FundRef) -- data pendanaan/hibah
-     * artikel dari ArticleFunderDAO (lihat classes/article/ArticleFunder,
-     * diisi lewat grid Funders di Step 3 wizard submit). Mengembalikan
-     * null kalau artikel tidak punya funder sama sekali -- TIDAK
-     * menyisipkan elemen kosong.
+     * Generate elemen fr:program (FundRef)
      * @param object $doc
      * @param PublishedArticle $article
      * @return object|null
@@ -511,25 +506,7 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
             return null;
         }
 
-        // [WIZDAM] fr:program (FundRef) -- dikonfirmasi lewat dokumentasi
-        // resmi Crossref (funding-data-overview, funding-data-deposits):
-        //   - funder_name WAJIB untuk setiap entri (skema menolak deposit
-        //     yang cuma berisi award_number tanpa funder_name).
-        //   - award_number OPSIONAL per funder -- "Deposits without an
-        //     award_number will be accepted".
-        //   - funder_identifier (ID Registry Crossref, mis. DOI funder)
-        //     TIDAK diikutsertakan di sini -- field ini TIDAK ada di form
-        //     submission (hanya funderName + awardNumber, sesuai keputusan
-        //     eksplisit sebelumnya). Tanpa funder_identifier, deposit
-        //     TETAP VALID dan DITERIMA Crossref, hanya saja funder_name-nya
-        //     tidak akan muncul di pencarian/filter Open Funder Registry
-        //     mereka sampai dicocokkan manual oleh tim Crossref.
-        //   - fundgroup membungkus SETIAP funder+award SECARA TERPISAH --
-        //     wajib dipakai kalau ada BEBERAPA funder sekaligus, supaya
-        //     tidak ambigu award_number mana kepunyaan funder yang mana
-        //     (dikonfirmasi: "items with several award numbers... should
-        //     be grouped together by enclosing funder_name...within a
-        //     fundgroup assertion").
+        // FundRef: fr:program
         $fundRefNode = XMLCustomWriter::createElement($doc, 'fr:program');
         XMLCustomWriter::setAttribute($fundRefNode, 'name', 'fundref');
 
@@ -558,10 +535,7 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
             XMLCustomWriter::appendChild($fundRefNode, $fundgroupNode);
         }
 
-        // [WIZDAM] sponsor sebagai fundgroup TAMBAHAN -- lihat penjelasan
-        // di atas. Ditempatkan SETELAH funders terstruktur (urutan tidak
-        // signifikan secara skema, funders terstruktur diutamakan tampil
-        // lebih dulu karena datanya lebih lengkap/terpercaya).
+        // Sponsor sebagai fundgroup TAMBAHAN
         if ($sponsorText !== '') {
             $sponsorFundgroupNode = XMLCustomWriter::createElement($doc, 'fr:assertion');
             XMLCustomWriter::setAttribute($sponsorFundgroupNode, 'name', 'fundgroup');
@@ -578,18 +552,7 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
     }
 
     /**
-     * Generate the citation_list node -- sitasi/referensi artikel yang
-     * sudah diinput lewat editor sitasi (CitationGridHandler, disimpan
-     * di tabel `citations` lewat CitationDAO). Dipakai baik untuk
-     * deposit otomatis (Acron -> CrossrefInfoSender) maupun manual
-     * (export lewat halaman pengaturan plugin) karena keduanya sama-sama
-     * memanggil generate() -> _generateJournalArticleDom() di kelas ini.
-     *
-     * Memakai <unstructured_citation> (teks mentah apa adanya, field
-     * rawCitation) alih-alih elemen terstruktur (journal_title, author,
-     * volume, dst.) -- rawCitation SELALU tersedia begitu sitasi diinput,
-     * TIDAK bergantung apakah sitasi itu sudah melalui proses parsing
-     * terstruktur (CITATION_PARSED/CITATION_LOOKED_UP) atau belum.
+     * Generate the citation_list node
      * @param object $doc
      * @param PublishedArticle $article
      * @return object|null
@@ -625,38 +588,13 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
     }
 
     /**
-     * Generate elemen <crossmark> -- mengembalikan null (tidak menyisipkan
-     * apa pun) kalau kebijakan Crossmark Publisher belum dikonfigurasi.
-     *
-     * STRUKTUR (sesuai XSD 4.3.6, urutan WAJIB):
-     *   crossmark_version, crossmark_policy, custom_metadata
-     *     (custom_metadata berisi: ai:program yang DIPINDAHKAN ke sini
-     *      -- lihat penjelasan xsd:choice di _generateJournalArticleDom --
-     *      lalu assertion publication_history: received/accepted/
-     *      published_online)
-     *
-     * SUMBER TANGGAL publication_history (dikonfirmasi via ArticleHandler
-     * dan template artikel, BUKAN dugaan):
-     *   - received        -> Submission::getDateSubmitted() (tanggal submit asli)
-     *   - accepted         -> ArticleDAO::getEditorialTimeline()['acceptedDate']
-     *                         (dari tabel edit_decisions, decision=1 --
-     *                         SUMBER SAMA yang dipakai ArticleHandler
-     *                         menampilkan tanggal diterima di halaman
-     *                         artikel publik)
-     *   - published_online -> Article::getDatePublished() (sudah dipakai
-     *                         di tempat lain pada file ini)
-     * Tanggal yang kosong/tidak ditemukan dilewati -- TIDAK memaksakan
-     * assertion dengan nilai kosong/dugaan.
+     * Generates the <crossmark> element. 
+     * Returns null without appending anything if the publisher's Crossmark policy is not configured.
      * @param object $doc
      * @param Journal $journal
      * @param PublishedArticle $article
-     * @param object|null $licenseNode Node ai:program yang sudah dibangun
-     *   sebelumnya (atau null kalau artikel tidak punya lisensi) --
-     *   dipindahkan KE DALAM custom_metadata di sini, bukan dibangun ulang.
-     * @param object|null $fundRefNode Node fr:program yang sudah dibangun
-     *   sebelumnya (atau null kalau artikel tidak punya funder) -- sama
-     *   seperti $licenseNode, dipindahkan KE DALAM custom_metadata,
-     *   BUKAN dibangun ulang.
+     * @param object|null $licenseNode Node ai:program
+     * @param object|null $fundRefNode Node fr:program
      * @return object|null
      */
     public function _generateCrossmarkDom($doc, $journal, $article, $licenseNode, $fundRefNode = null) {
@@ -733,31 +671,14 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
     }
 
     /**
-     * [WIZDAM] Bangun mixed-content (teks diselingi elemen inline) dari
-     * HTML MENTAH -- dipakai untuk title dan abstract, yang di database
-     * OJS sering memuat markup terbatas seperti <i>...</i> untuk nama
-     * spesies latin/genus, atau <sub>/<sup> untuk formula kimia.
-     *
-     * Cuma tag AMAN dan DIKENAL yang dikonversi jadi ELEMEN XML
-     * SUNGGUHAN (sesuai "face markup" yang didukung skema Crossref --
-     * i, b, sub, sup, u, scp): <em>/<strong> dinormalisasi dulu ke
-     * <i>/<b> (Crossref memakai i/b, bukan em/strong). SEGALA markup
-     * LAIN yang tidak dikenali dihapus (strip_tags), bukan diloloskan
-     * mentah -- mencegah XML rusak atau markup yang tidak didukung
-     * Crossref ikut terkirim.
-     *
-     * Ini MENGGANTIKAN dua pola SEBELUMNYA yang sama-sama tidak ideal:
-     * (1) title -- dikirim mentah TANPA diproses sama sekali, membuat
-     *     DOMDocument meng-escape < dan > jadi teks literal
-     *     "&lt;i&gt;...&lt;/i&gt;" alih-alih tampil miring;
-     *     ditemukan lewat audit XML deposit nyata (6 dari 10 artikel
-     *     dalam satu batch terkena).
-     * (2) abstract -- strip_tags() polos, MENGHAPUS SELURUH markup
-     *     termasuk yang seharusnya dipertahankan (nama spesies miring).
-     * [WIZDAM] $jats = true dipakai untuk isi <jats:p> (abstrak): tag
-     * dipetakan ke elemen JATS (jats:italic, jats:bold, jats:sub,
-     * jats:sup, jats:underline, jats:sc), karena face markup Crossref
-     * (<i>, <b>, ...) tidak sah di dalam jats:p.
+     * Parses raw HTML into safe mixed-content XML for Crossref titles and abstracts.
+     * Processing rules:
+     * - Only standard Crossref face markup is allowed: <i>, <b>, <sub>, <sup>, <u>, <scp>.
+     * - <em> and <strong> are automatically normalized to <i> and <b>.
+     * - All other unknown tags are stripped to prevent invalid XML.
+     * - If $jats is true, tags are mapped to JATS equivalents (e.g., <jats:italic>) 
+     *   to ensure validity inside <jats:p> elements.
+     * 
      * @param object $doc
      * @param object $parentNode
      * @param string $html
@@ -819,12 +740,8 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
     }
 
     /**
-     * [WIZDAM] Text node untuk mixed content (title/abstract) yang
-     * MEMPERTAHANKAN spasi di tepi potongan teks. XMLCustomWriter::
-     * createTextNode() memanggil Core::cleanVar() yang men-trim, sehingga
-     * "fruit <i>Sonneratia</i> with" menjadi "fruit<i>Sonneratia</i>with".
-     * Sanitasi cleanVar() (UTF-8, karakter kontrol) tetap dipakai; hanya
-     * satu spasi di awal/akhir yang dikembalikan bila aslinya ada.
+     * Text node untuk mixed content (title/abstract) yang
+     * MEMPERTAHANKAN spasi di tepi potongan teks.
      * @param object $doc
      * @param string $text
      * @return object
@@ -848,22 +765,8 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
     }
 
     /**
-     * [WIZDAM BUGFIX -- KRITIS] PHP strip_tags() bawaan punya perilaku
-     * BERBAHAYA: kalau ada karakter '<' TANPA '>' penutup yang jelas
-     * SETELAHNYA (mis. notasi matematis/statistik "P<0.05" tanpa tag
-     * HTML sungguhan mengikutinya), strip_tags() menganggap SISA STRING
-     * SAMPAI AKHIR adalah "isi tag yang belum ditutup" dan MENGHAPUS
-     * SEMUANYA -- kehilangan data secara diam-diam, TANPA error/warning
-     * apa pun. Ditemukan lewat pengujian nyata: "...(P<0.05) on most
-     * properties" jadi cuma "...(P" setelah strip_tags().
-     *
-     * Diperbaiki dengan regex yang HANYA mencocokkan tag yang BENAR-BENAR
-     * berbentuk baik -- nama tag WAJIB diawali HURUF (bukan digit),
-     * langsung diikuti '>' penutup TANPA karakter < atau > lain di
-     * antaranya. "P<0.05" TIDAK PERNAH cocok (karakter setelah '<' adalah
-     * '0', sebuah digit -- bukan huruf), jadi karakter '<' itu DIBIARKAN
-     * apa adanya, lalu di-escape dengan BENAR oleh XML SERIALIZER
-     * menjadi "P&lt;0.05" -- bukan dihapus.
+     * Strip semua tag HTML (tag yang valid menurut skema Crossref) dari teks, 
+     * tapi biarkan teks di dalamnya tetap ada.
      * @param string $text
      * @return string
      */
@@ -1025,15 +928,7 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
     }
 
     /**
-     * Bangun teks afiliasi LENGKAP untuk SATU penulis -- baris-baris
-     * afiliasi (dipisah enter/baris baru) digabung, dengan nama negara
-     * (dari field Country terpisah, CountryDAO) ditambahkan ke baris
-     * TERAKHIR. Mereplikasi logika inti PKPAuthor::buildAffiliationMap()
-     * (dipakai untuk deduplikasi lintas-penulis di halaman artikel
-     * publik) tapi disederhanakan untuk SATU penulis saja -- elemen
-     * <affiliation> Crossref 4.3.6 cuma butuh satu string polos per
-     * penulis, tidak perlu deduplikasi/referensi silang antar penulis
-     * seperti tampilan halaman publik.
+     * Build author affiliation text -- gabungkan affiliation + country
      * @param Author $author
      * @return string
      */
