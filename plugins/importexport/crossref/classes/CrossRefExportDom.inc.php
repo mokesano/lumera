@@ -445,7 +445,20 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         if (!empty($licenseUrl)) {
             $licenseNode = XMLCustomWriter::createElement($doc, 'ai:program');
             XMLCustomWriter::setAttribute($licenseNode, 'name', 'AccessIndicators');
-            XMLCustomWriter::createChildWithText($doc, $licenseNode, 'ai:license_ref', (string) $licenseUrl);
+
+            // free_to_read hanya untuk artikel open access (definisi OA aplikasi)
+            import('lib.wizdam.trends.TrendsManager');
+            if (TrendsManager::checkWizdamOpenAccessStatus($article, (int) $journal->getId(), $journal)) {
+                XMLCustomWriter::appendChild($licenseNode, XMLCustomWriter::createElement($doc, 'ai:free_to_read'));
+            }
+
+            // applies_to="vor" + start_date: tanpa ini Crossref mencatat content-version "unspecified"
+            $licenseRefNode = XMLCustomWriter::createChildWithText($doc, $licenseNode, 'ai:license_ref', (string) $licenseUrl);
+            XMLCustomWriter::setAttribute($licenseRefNode, 'applies_to', 'vor');
+            $licenseStart = strtotime((string) $article->getDatePublished());
+            if ($licenseStart !== false && $licenseStart > 0) {
+                XMLCustomWriter::setAttribute($licenseRefNode, 'start_date', date('Y-m-d', $licenseStart));
+            }
         }
 
         // fr:program (FundRef)
