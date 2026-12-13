@@ -18,10 +18,12 @@ import('plugins.importexport.crossref.classes.CrossrefDOIExportDom');
 
 // XML attributes
 define('CROSSREF_XMLNS_XSI' , 'http://www.w3.org/2001/XMLSchema-instance');
-define('CROSSREF_XMLNS' , 'http://www.crossref.org/schema/4.3.6');
-define('CROSSREF_VERSION' , '4.3.6');
-define('CROSSREF_XSI_SCHEMAVERSION' , '4.3.6');
-define('CROSSREF_XSI_SCHEMALOCATION' , 'http://www.crossref.org/schema/4.3.6 https://www.crossref.org/schemas/crossref4.3.6.xsd');
+// [WIZDAM] Skema 5.5.0 (4.3.6 dijadwalkan deprecated akhir 2028).
+// Perubahan struktural yang wajib hanya <affiliation> -> <affiliations>.
+define('CROSSREF_XMLNS' , 'http://www.crossref.org/schema/5.5.0');
+define('CROSSREF_VERSION' , '5.5.0');
+define('CROSSREF_XSI_SCHEMAVERSION' , '5.5.0');
+define('CROSSREF_XSI_SCHEMALOCATION' , 'http://www.crossref.org/schema/5.5.0 https://www.crossref.org/schemas/crossref5.5.0.xsd');
 
 class CrossRefExportDom extends CrossrefDOIExportDom {
 
@@ -372,7 +374,6 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         // Create the base node
         $journalArticleNode = XMLCustomWriter::createElement($doc, 'journal_article');
         XMLCustomWriter::setAttribute($journalArticleNode, 'publication_type', 'full_text');
-        XMLCustomWriter::setAttribute($journalArticleNode, 'metadata_distribution_opts', 'any');
 
         /* Titles */
         // markup HTML mentah seperti <i>...</i> untuk nama spesies latin.
@@ -400,7 +401,7 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         if (!empty($abstract)) {
             $abstractNode = XMLCustomWriter::createElement($doc, 'jats:abstract');
             $abstractPNode = XMLCustomWriter::createElement($doc, 'jats:p');
-            // [WIZDAM] Mode JATS: di dalam jats:p skema 4.3.6 hanya menerima
+            // Mode JATS: di dalam jats:p Schema 5.x hanya menerima
             // jats:italic/jats:bold/jats:sub/jats:sup/... -- <i> Crossref
             $this->_appendFaceMarkup($doc, $abstractPNode, (string) $abstract, true);
             XMLCustomWriter::appendChild($abstractNode, $abstractPNode);
@@ -926,26 +927,100 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
         XMLCustomWriter::createChildWithText($doc, $authorNode, 'given_name', $firstName . $middleName);
         XMLCustomWriter::createChildWithText($doc, $authorNode, 'surname', ucfirst((string) $author->getLastName()));
 
-        // Afiliasi penulis
-        $affiliation = $this->_buildAuthorAffiliationText($author);
-        if ($affiliation !== '') {
-            XMLCustomWriter::createChildWithText($doc, $authorNode, 'affiliation', $affiliation);
+        // Affiliation
+        // Skema 5.x: <affiliations> berisi satu <institution> per
+        // baris afiliasi. institution_name saja sudah sah; institution_id
+        // (ROR) hanya ditulis bila datanya ada (lihat _getAffiliationRorIds).
+        $affiliationLines = $this->_getAuthorAffiliationLines($author);
+        if (!empty($affiliationLines)) {
+            $rorIds = $this->_getAffiliationRorIds($author, count($affiliationLines));
+            $affiliationsNode = XMLCustomWriter::createElement($doc, 'affiliations');
+            foreach ($affiliationLines as $index => $line) {
+                $institutionNode = XMLCustomWriter::createElement($doc, 'institution');
+                XMLCustomWriter::createChildWithText($doc, $institutionNode, 'institution_name', $line);
+                if (!empty($rorIds[$index])) {
+                    $rorNode = XMLCustomWriter::createChildWithText($doc, $institutionNode, 'institution_id', $rorIds[$index]);
+                    XMLCustomWriter::setAttribute($rorNode, 'type', 'ror');
+                }
+                XMLCustomWriter::appendChild($affiliationsNode, $institutionNode);
+            }
+            XMLCustomWriter::appendChild($authorNode, $affiliationsNode);
         }
 
-        $orcid = $author->getData('orcid');
-        if (!empty($orcid)) {
-            XMLCustomWriter::createChildWithText($doc, $authorNode, 'ORCID', (string) $orcid);
+        // ORCID dinormalkan ke https://orcid.org/XXXX-XXXX-XXXX-XXXX;
+        // nilai yang tidak valid dilewati (dicatat ke error_log) agar tidak
+        // membuat seluruh record ditolak.
+        $rawOrcid = trim((string) $author->getData('orcid'));
+        if ($rawOrcid !== '') {
+            $orcid = self::normalizeOrcid($rawOrcid);
+            if ($orcid !== null) {
+                XMLCustomWriter::createChildWithText($doc, $authorNode, 'ORCID', $orcid);
+            } else {
+                error_log('[Crossref export] ORCID tidak valid dilewati (author_id ' . (int) $author->getId() . '): ' . $rawOrcid);
+            }
         }
 
         return $authorNode;
     }
 
     /**
-     * Build author affiliation text -- gabungkan affiliation + country
-     * @param Author $author
-     * @return string
+     * Normalisasi ORCID ke bentuk yang disyaratkan Crossref:
+     * https://orcid.org/XXXX-XXXX-XXXX-XXXX. Menerima bentuk http://,
+     * https://, orcid.org/ tanpa skema, ID polos, dengan/tanpa tanda hubung.
+     * Checksum ISO 7064 MOD 11-2 diverifikasi; null bila tidak valid.
+     * @param string $value
+     * @return string|null
      */
-    public function _buildAuthorAffiliationText($author) {
+    public static function normalizeOrcid($value) {
+        $value = strtoupper(trim((string) $value));
+        $value = preg_replace('~^(HTTPS?://)?(WWW\.)?ORCID\.ORG/~', '', $value);
+        $digits = preg_replace('/[^0-9X]/', '', $value);
+        if (!preg_match('/^\d{15}[\dX]$/', $digits)) {
+            return null;
+        }
+        $total = 0;
+        for ($i = 0; $i < 15; $i++) {
+            $total = ($total + (int) $digits[$i]) * 2;
+        }
+        $check = (12 - ($total % 11)) % 11;
+        $expected = ($check === 10) ? 'X' : (string) $check;
+        if ($digits[15] !== $expected) {
+            return null;
+        }
+        return 'https://orcid.org/' . implode('-', str_split($digits, 4));
+    }
+
+    /**
+     * Get ROR IDs for author affiliations. 
+     * Each line of affiliation may have a corresponding ROR ID.
+     * @param Author $author
+     * @param int $lineCount
+     * @return array<int,string>
+     */
+    public function _getAffiliationRorIds($author, $lineCount) {
+        $raw = $author->getData('affiliationRor');
+        if (empty($raw)) {
+            return [];
+        }
+        $values = is_array($raw) ? array_values($raw) : preg_split('/\r\n|\r|\n/', (string) $raw);
+        $result = [];
+        for ($i = 0; $i < $lineCount; $i++) {
+            $value = isset($values[$i]) ? trim((string) $values[$i]) : '';
+            $value = preg_replace('~^(https?://)?(www\.)?ror\.org/~i', '', $value);
+            if (preg_match('/^0[a-z0-9]{6}[0-9]{2}$/i', $value)) {
+                $result[$i] = 'https://ror.org/' . strtolower($value);
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * Baris afiliasi penulis (satu baris = satu institusi);
+     * negara ditambahkan ke baris terakhir bila belum tercantum.
+     * @param Author $author
+     * @return array<int,string>
+     */
+    public function _getAuthorAffiliationLines($author) {
         $lines = preg_split('/\r\n|\r|\n/', (string) $author->getLocalizedAffiliation());
         $lines = array_values(array_filter(array_map('trim', $lines), function ($line) {
             return $line !== '';
@@ -961,7 +1036,16 @@ class CrossRefExportDom extends CrossrefDOIExportDom {
             }
         }
 
-        return implode('; ', $lines);
+        return $lines;
+    }
+
+    /**
+     * Build author affiliation text -- gabungkan affiliation + country
+     * @param Author $author
+     * @return string
+     */
+    public function _buildAuthorAffiliationText($author) {
+        return implode('; ', $this->_getAuthorAffiliationLines($author));
     }
 
     /**
