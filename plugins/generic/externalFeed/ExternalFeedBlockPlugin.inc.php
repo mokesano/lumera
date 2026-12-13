@@ -177,7 +177,7 @@ class ExternalFeedBlockPlugin extends BlockPlugin {
             $feed->set_cache_location(CacheManager::getFileCachePath());
             $initOk = $feed->init();
 
-            // [LUMERA] Kegagalan dicatat ke error log (sebelumnya dibuang diam-diam).
+            // [LUMERA] Kegagalan dicatat ke error log.
             ExternalFeedPlugin::logFeedFailure($currentFeed, $feedUrl, $feed, $initOk, 'block', isset($curlOptions[CURLOPT_RESOLVE]));
 
             // [LUMERA] Tampilkan feed HANYA bila pengambilan berhasil.
