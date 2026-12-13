@@ -163,14 +163,31 @@ class WebFeedPlugin extends GenericPlugin {
         $page = $args[0];
         $op =& $args[1];
 
+        // URL lama dipindahkan permanen (301) ke feed/{rss|rss2|atom}.
+        if ($page === 'gateway' && $op === 'plugin') {
+            $request = Application::get()->getRequest();
+            $router = $request->getRouter();
+            if (!$router instanceof PKPPageRouter) {
+                return false;
+            }
+            $pathArgs = $router->getRequestedArgs($request);
+            if (($pathArgs[0] ?? '') === 'WebFeedGatewayPlugin') {
+                $type = (string) ($pathArgs[1] ?? '');
+                $targetUrl = in_array($type, ['rss', 'rss2', 'atom'], true)
+                    ? $router->url($request, null, 'feed', $type)
+                    : $router->url($request, null, 'index');
+                header('Location: ' . $targetUrl, true, 301);
+                exit();
+            }
+            return false;
+        }
+
         if ($page !== 'feed') {
             return false;
         }
 
         // [WIZDAM] Proxy tanpa redirect: halaman feed/* ditangani
-        // WebFeedHandler (di dalam plugin, tanpa folder pages/feed), yang
-        // menyajikan feed langsung lewat WebFeedGatewayPlugin::fetch().
-        // Format tak dikenal -> index (redirect beranda, seperti perilaku lama).
+        // WebFeedHandler (di dalam plugin, tanpa folder pages/feed).
         if (!in_array($op, ['rss', 'rss2', 'atom'], true)) {
             $op = 'index';
         }
