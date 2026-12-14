@@ -1,53 +1,163 @@
 [
   {
     "title": "Cara mengirim naskah",
-    "keywords": ["kirim", "mengirim", "naskah", "submit", "submission", "unggah naskah", "kirim artikel", "manuscript"],
+    "keywords": [
+      "kirim",
+      "mengirim",
+      "naskah",
+      "submit",
+      "submission",
+      "unggah naskah",
+      "kirim artikel",
+      "manuscript"
+    ],
     "answer": "Untuk mengirim naskah, masuk (login) ke akun Anda di jurnal tujuan, lalu buka menu pengiriman naskah. Ikuti langkahnya: pilih bagian dan jenis artikel, isi metadata (judul, abstrak, kata kunci, data penulis termasuk ORCID), unggah berkas naskah, lalu konfirmasi. Setelah terkirim, status naskah dapat dipantau dari dasbor penulis."
   },
   {
     "title": "Mendaftar akun",
-    "keywords": ["daftar", "mendaftar", "registrasi", "register", "akun baru", "buat akun", "sign up"],
+    "keywords": [
+      "daftar",
+      "mendaftar",
+      "registrasi",
+      "register",
+      "akun baru",
+      "buat akun",
+      "sign up"
+    ],
     "answer": "Buka jurnal yang Anda tuju lalu pilih Daftar. Isi data diri dan pilih peran (pembaca, penulis, atau reviewer). Setelah mendaftar, Anda dapat masuk dan menggunakan fitur sesuai peran tersebut."
   },
   {
     "title": "Masuk dan lupa kata sandi",
-    "keywords": ["login", "masuk", "kata sandi", "sandi", "password", "lupa password", "lupa sandi", "reset password"],
+    "keywords": [
+      "login",
+      "masuk",
+      "kata sandi",
+      "sandi",
+      "password",
+      "lupa password",
+      "lupa sandi",
+      "reset password"
+    ],
     "answer": "Gunakan menu Masuk dengan nama pengguna atau email dan kata sandi Anda. Jika lupa kata sandi, pilih tautan lupa kata sandi di halaman masuk; tautan pengaturan ulang akan dikirim ke email yang terdaftar."
   },
   {
     "title": "Status naskah dan proses review",
-    "keywords": ["status", "review", "reviewer", "telaah", "penelaah", "keputusan", "revisi", "ditolak", "diterima"],
+    "keywords": [
+      "status",
+      "review",
+      "reviewer",
+      "telaah",
+      "penelaah",
+      "keputusan",
+      "revisi",
+      "ditolak",
+      "diterima"
+    ],
     "answer": "Status naskah dapat dilihat di dasbor penulis. Naskah melalui tahap penyuntingan awal, review oleh penelaah, lalu keputusan editor (diterima, revisi, atau ditolak). Pemberitahuan setiap keputusan juga dikirim melalui email."
   },
   {
     "title": "DOI dan Crossref",
-    "keywords": ["doi", "crossref", "deposit", "metadata doi"],
+    "keywords": [
+      "doi",
+      "crossref",
+      "deposit",
+      "metadata doi"
+    ],
     "answer": "Artikel yang terbit diberi DOI dan metadatanya didaftarkan ke Crossref oleh pengelola jurnal. DOI dapat dibuka melalui alamat https://doi.org/ diikuti nomor DOI artikel, dan ditampilkan di halaman artikel."
   },
   {
     "title": "Feed RSS artikel terbaru",
-    "keywords": ["rss", "feed", "atom", "langganan", "berlangganan artikel"],
+    "keywords": [
+      "rss",
+      "feed",
+      "atom",
+      "langganan",
+      "berlangganan artikel"
+    ],
     "answer": "Artikel terbaru dari semua jurnal tersedia sebagai feed RSS 1.0, RSS 2.0, dan Atom. Setiap jurnal juga punya feed sendiri di alamat /{jurnal}/feed/rss2. Tambahkan alamat feed ke aplikasi pembaca RSS untuk mengikuti terbitan baru.",
     "link": "/feed/rss2"
   },
   {
     "title": "ORCID penulis",
-    "keywords": ["orcid", "orcid id"],
+    "keywords": [
+      "orcid",
+      "orcid id"
+    ],
     "answer": "Isikan ORCID iD Anda di profil akun dan pada data penulis saat mengirim naskah. ORCID ditampilkan di halaman artikel dan ikut dikirim dalam metadata Crossref, sehingga karya Anda terhubung dengan profil ORCID."
   },
   {
     "title": "Biaya publikasi",
-    "keywords": ["biaya", "apc", "bayar", "pembayaran", "tagihan", "invoice"],
+    "keywords": [
+      "biaya",
+      "apc",
+      "bayar",
+      "pembayaran",
+      "tagihan",
+      "invoice"
+    ],
     "answer": "Ketentuan biaya publikasi berbeda di setiap jurnal dan dijelaskan pada halaman kebijakan jurnal tersebut. Jika jurnal menerapkan biaya, tagihan dan pembayarannya dapat diakses melalui akun Anda."
   },
   {
     "title": "Letter of Acceptance dan sertifikat",
-    "keywords": ["loa", "letter of acceptance", "surat penerimaan", "sertifikat", "certificate"],
+    "keywords": [
+      "loa",
+      "letter of acceptance",
+      "surat penerimaan",
+      "sertifikat",
+      "certificate"
+    ],
     "answer": "Untuk naskah yang sudah diterima, dokumen seperti Letter of Acceptance (LoA) atau sertifikat dapat diakses dari dasbor penulis jika jurnal menyediakannya."
   },
   {
     "title": "Lisensi dan akses terbuka",
-    "keywords": ["lisensi", "license", "creative commons", "cc by", "akses terbuka", "open access", "hak cipta", "copyright"],
+    "keywords": [
+      "lisensi",
+      "license",
+      "creative commons",
+      "cc by",
+      "akses terbuka",
+      "open access",
+      "hak cipta",
+      "copyright"
+    ],
     "answer": "Artikel yang terbit secara akses terbuka dapat dibaca dan diunduh gratis. Lisensi setiap artikel (misalnya Creative Commons) tercantum di halaman artikel beserta ketentuan penggunaan ulangnya."
+  },
+  {
+    "title": "Tentang aplikasi ini",
+    "meta": true,
+    "keywords": [
+      "aplikasi",
+      "aplikasi ini",
+      "lumera",
+      "sistem ini",
+      "platform",
+      "tentang aplikasi",
+      "tentang lumera",
+      "tentang sistem",
+      "sangia"
+    ],
+    "answer": "Lumera adalah sistem pengelolaan dan penerbitan jurnal ilmiah yang dipakai di Sangia Journals. Lumera dikembangkan dari Open Journal Systems (OJS) 2 dan menangani seluruh alur terbitan: pendaftaran akun, pengiriman naskah, review, penyuntingan, hingga publikasi artikel. Lumera juga mendukung DOI melalui Crossref, ORCID penulis, dan feed RSS untuk artikel terbaru.",
+    "list_topics": true
+  },
+  {
+    "title": "Tentang asisten ini",
+    "meta": true,
+    "keywords": [
+      "asisten",
+      "chatbot",
+      "bot",
+      "menanyakan",
+      "menjawab",
+      "menjawabnya",
+      "tidak bisa menjawab",
+      "bisa menjawab",
+      "bisa membantu",
+      "bantu apa",
+      "kamu siapa",
+      "anda siapa",
+      "tanya apa"
+    ],
+    "answer": "Saya Asisten Lumera. Saya menjawab pertanyaan seputar penggunaan sistem jurnal ini berdasarkan panduan yang tersedia, jadi belum bisa menjawab semua jenis pertanyaan. Jawaban paling tepat didapat jika pertanyaan memuat kata kunci topiknya, misalnya \"cara kirim naskah\" atau \"lupa password\".",
+    "list_topics": true
   }
 ]

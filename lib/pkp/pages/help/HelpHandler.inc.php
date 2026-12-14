@@ -236,8 +236,19 @@ class HelpHandler extends Handler {
         $topicDao = DAORegistry::getDAO('HelpTopicDAO');
 
         if (!empty($query)) {
+            // [LUMERA] Balas dalam bahasa pertanyaan, bukan hanya locale situs.
+            $locale = WizdamKnowledgeBase::detectLocale($query, $locale);
+
             // [LUMERA] Opsi A: jawaban basis pengetahuan Lumera lebih dulu.
             $kbEntry = WizdamKnowledgeBase::findBestMatch($query, $locale);
+            if ($kbEntry === null) {
+                // Bahasa tak terdeteksi jelas: coba basis pengetahuan bahasa lain.
+                $altLocale = ($locale === 'id_ID') ? 'en_US' : 'id_ID';
+                $kbEntry = WizdamKnowledgeBase::findBestMatch($query, $altLocale);
+                if ($kbEntry !== null) {
+                    $locale = $altLocale;
+                }
+            }
             if ($kbEntry !== null) {
                 return $this->_formatKbOutput($kbEntry, $locale);
             }
@@ -252,7 +263,8 @@ class HelpHandler extends Handler {
             $topics = $topicDao->getTopicsByKeyword($keyword);
 
             if (empty($topics)) {
-                return $this->_getLocalizedMsg('search_fail', $locale, $query);
+                return $this->_getLocalizedMsg('search_fail', $locale, $query)
+                    . $this->_formatTopicList($locale);
             }
             return $this->_formatHelpOutput($topics[0], $this->_getLocalizedMsg('search_success', $locale), $locale, $query);
         }
@@ -386,8 +398,28 @@ class HelpHandler extends Handler {
                 </div>";
         }
 
+        $topicsHtml = !empty($entry['list_topics']) ? $this->_formatTopicList($locale) : '';
+
         return "<h4 class='topic-title' style='margin:0 0 5px 0; color:#004e82;'>{$title}</h4>
-                <div class='summary'>{$answer}</div>{$linkHtml}";
+                <div class='summary'>{$answer}</div>{$topicsHtml}{$linkHtml}";
+    }
+
+    /**
+     * [LUMERA] Daftar topik yang bisa ditanyakan (dari basis pengetahuan).
+     * @param string $locale
+     * @return string
+     */
+    private function _formatTopicList(string $locale): string {
+        $titles = WizdamKnowledgeBase::getTopicTitles($locale);
+        if (empty($titles)) {
+            return '';
+        }
+        $items = '';
+        foreach ($titles as $t) {
+            $items .= '<li>' . htmlspecialchars($t) . '</li>';
+        }
+        return "<div class='topic-list' style='margin-top:6px;'>" . $this->_getLocalizedMsg('topics_intro', $locale)
+            . "<ul style='margin:4px 0 0 18px; padding:0;'>{$items}</ul></div>";
     }
 
     /**
@@ -401,7 +433,11 @@ class HelpHandler extends Handler {
         $isIndo = ($locale === 'id_ID');
         switch ($key) {
             case 'search_fail':
-                return $isIndo ? "Maaf, tidak ada panduan ditemukan untuk '<b>" . htmlspecialchars($extraArg) . "</b>'." : "Sorry, no help topics found for '<b>" . htmlspecialchars($extraArg) . "</b>'.";
+                return $isIndo
+                    ? 'Maaf, saya belum menemukan jawaban untuk pertanyaan itu. Coba tanyakan dengan kata kunci yang lebih spesifik.'
+                    : "Sorry, I couldn't find an answer to that yet. Try asking with more specific keywords.";
+            case 'topics_intro':
+                return $isIndo ? 'Saya bisa membantu tentang:' : 'I can help with:';
             case 'search_success':
                 return $isIndo ? 'Hasil pencarian teratas:' : 'Top search result:';
             case 'context_found':

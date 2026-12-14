@@ -13,6 +13,9 @@ declare(strict_types=1);
  * Format entri:
  *   { "title": "...", "keywords": ["kata", "frasa dua kata"], "answer": "teks", "link": "/feed/rss2" }
  * "link" opsional: URL absolut (http...) atau path relatif terhadap base URL situs.
+ * "meta": true  -> entri tentang aplikasi/asisten; tidak ikut daftar topik.
+ * "list_topics": true -> jawaban ditambah daftar topik yang bisa ditanyakan.
+ * Taruh entri umum/meta di akhir file: jika skor seri, entri yang lebih awal menang.
  */
 
 class WizdamKnowledgeBase {
@@ -58,6 +61,41 @@ class WizdamKnowledgeBase {
         }
 
         return ($bestScore >= self::MIN_SCORE) ? $best : null;
+    }
+
+    /**
+     * Tebak bahasa pertanyaan (id/en) dari kata penanda; seri = bahasa locale.
+     * @param string $query
+     * @param string $locale locale aplikasi, mis. 'en_US'
+     * @return string locale hasil, 'id_ID' atau 'en_US'
+     */
+    public static function detectLocale(string $query, string $locale): string {
+        static $id = ['yang','apa','apakah','bagaimana','cara','mengapa','kenapa','saya','anda','kamu','ini','itu',
+            'dan','untuk','dengan','tidak','bisa','dari','ke','di','lalu','sementara','aplikasi','naskah','jurnal',
+            'terkait','tentang','mau','ingin','tolong','gimana','dimana','kapan','siapa','sudah','belum'];
+        static $en = ['the','what','how','why','is','are','do','does','can','you','i','my','this','that','to',
+            'of','and','for','with','not','about','where','when','who','please','want','have','journal','article'];
+        $tokens = self::tokenize($query);
+        $scoreId = count(array_intersect($tokens, $id));
+        $scoreEn = count(array_intersect($tokens, $en));
+        if ($scoreId > $scoreEn) return 'id_ID';
+        if ($scoreEn > $scoreId) return 'en_US';
+        return $locale;
+    }
+
+    /**
+     * Judul entri yang bisa ditawarkan ke pengguna (tanpa entri "meta").
+     * @param string $locale
+     * @return array
+     */
+    public static function getTopicTitles(string $locale): array {
+        $titles = [];
+        foreach (self::_load($locale) as $entry) {
+            if (empty($entry['meta']) && !empty($entry['title'])) {
+                $titles[] = (string) $entry['title'];
+            }
+        }
+        return $titles;
     }
 
     /**
