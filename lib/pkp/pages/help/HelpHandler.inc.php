@@ -296,7 +296,7 @@ class HelpHandler extends Handler {
 
         return "<div style='margin-bottom:5px;'><i>{$introText}</i></div>
                 <h4 style='margin:0 0 5px 0; color:#004e82;'>{$title}</h4>
-                <div style='font-size:12px; line-height:1.4;'>{$content}</div>
+                <div>{$content}</div>
                 <div style='margin-top:8px;'>
                     <a href='{$link}' target='_blank' style='color:#004e82; font-weight:bold;'>📖 {$readMoreText}</a>
                 </div>";
@@ -319,7 +319,7 @@ class HelpHandler extends Handler {
             case 'context_found':
                 return $isIndo ? 'Panduan halaman ini:' : 'Guide for this page:';
             case 'greeting':
-                return $isIndo ? 'Halo! Saya Asisten Wizdam. Ketik sesuatu untuk mencari panduan.' : 'Hello! I am Wizdam Assistant. Ask me anything about the system.';
+                return $isIndo ? 'Halo! Saya Asisten Sangia. Ketik sesuatu untuk mencari panduan.' : 'Hello! I am Sangia Assistant. Ask me anything about the system.';
             case 'read_more':
                 return $isIndo ? 'Baca Selengkapnya' : 'Read Full Article';
             default:

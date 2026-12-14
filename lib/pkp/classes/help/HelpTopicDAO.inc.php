@@ -250,13 +250,13 @@ class HelpTopicDAO extends XMLDAO {
             $topic = $this->getTopic($topicId);
 
             if ($topic) {
-                $numMatches = PKPString::substr_count(PKPString::strtolower((string) $topic->getTitle()), $keyword);
+                $numMatches = $this->_countWholeWord((string) $topic->getTitle(), $keyword);
 
                 // [LUMERA] Cast (string): <section> di file help umumnya tanpa title (null),
                 // yang memicu TypeError di bawah strict_types.
                 foreach ($topic->getSections() as $section) {
-                    $numMatches += PKPString::substr_count(PKPString::strtolower((string) $section->getTitle()), $keyword);
-                    $numMatches += PKPString::substr_count(PKPString::strtolower((string) $section->getContent()), $keyword);
+                    $numMatches += $this->_countWholeWord((string) $section->getTitle(), $keyword);
+                    $numMatches += $this->_countWholeWord(strip_tags((string) $section->getContent()), $keyword);
                 }
 
                 if ($numMatches > 0) {
@@ -267,5 +267,18 @@ class HelpTopicDAO extends XMLDAO {
         }
     }
 
+    /**
+     * [LUMERA] Hitung kemunculan kata kunci sebagai kata utuh (bukan potongan
+     * kata), mis. "apa" tidak cocok dengan "Apache". Tidak peka huruf besar.
+     * @param string $text
+     * @param string $keyword sudah lowercase
+     * @return int
+     */
+    protected function _countWholeWord(string $text, string $keyword): int {
+        $pattern = '/(?<![\p{L}\p{N}])' . preg_quote($keyword, '/') . '(?![\p{L}\p{N}])/iu';
+        $count = preg_match_all($pattern, $text);
+        return $count === false ? 0 : $count;
+    }
+    
 }
 ?>
