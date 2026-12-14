@@ -274,20 +274,21 @@ class HelpHandler extends Handler {
         /** @var HelpTopic $topic */
         $title = htmlspecialchars((string) $topic->getTitle());
         
-        // [LUMERA FIX] Safely handle getContents() which might be a custom Wizdam addition 
-        // or a typo for getContent(). Prevents fatal errors if the method is missing in core.
+        // [LUMERA] Ringkasan = teks polos gabungan section,
+        // dipotong ~300 karakter di batas kata (aman UTF-8, tanpa tag terpotong).
         $rawContent = '';
-        if (method_exists($topic, 'getContents')) {
-            $rawContent = (string) $topic->getContents();
-        } elseif (method_exists($topic, 'getContent')) {
-            $rawContent = (string) $topic->getContent();
+        foreach ((array) $topic->getSections() as $section) {
+            $rawContent .= ' ' . (string) $section->getContent();
         }
-        
-        $content = strip_tags($rawContent, '<p><br><b><i><ul><li>');
-        if (strlen($content) > 300) {
-            $cutoff = strpos($content, ' ', 300);
-            $content = ($cutoff !== false ? substr($content, 0, $cutoff) : substr($content, 0, 300)) . '...';
+
+        $plain = html_entity_decode(strip_tags((string) preg_replace('/<[^>]+>/', ' $0 ', $rawContent)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $plain = trim((string) preg_replace('/\s+/u', ' ', $plain));
+        if (mb_strlen($plain) > 300) {
+            $cut = mb_substr($plain, 0, 300);
+            $space = mb_strrpos($cut, ' ');
+            $plain = ($space !== false ? mb_substr($cut, 0, $space) : $cut) . '...';
         }
+        $content = htmlspecialchars($plain);
         
         $request = PKPApplication::getRequest();
         $link = $request->url(null, 'help', 'view', explode('/', $topic->getId()));
