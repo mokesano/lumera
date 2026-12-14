@@ -1,0 +1,101 @@
+# --- WIZDAM NLP STOPWORDS (EN) ---
+# [INTENT] Indikator Context Aware
+[INTENT] explain
+[INTENT] what
+[INTENT] meaning
+[INTENT] purpose
+
+# [LANG] Indikator Bahasa EN
+[LANG] the
+[LANG] which
+[LANG] because
+
+# Stopwords Umum
+a
+an
+and
+or
+but
+if
+then
+so
+of
+to
+in
+on
+at
+by
+for
+with
+from
+into
+about
+as
+is
+are
+was
+were
+be
+been
+being
+am
+do
+does
+did
+doing
+have
+has
+had
+can
+could
+would
+should
+will
+shall
+may
+might
+must
+i
+me
+my
+we
+our
+you
+your
+he
+she
+it
+its
+they
+them
+their
+this
+that
+these
+those
+there
+here
+how
+why
+where
+when
+who
+whom
+whose
+please
+just
+also
+any
+some
+all
+not
+no
+yes
+want
+need
+know
+tell
+get
+help
+question
+ask

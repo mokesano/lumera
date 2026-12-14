@@ -15,16 +15,25 @@ declare(strict_types=1);
  * "link" opsional: URL absolut (http...) atau path relatif terhadap base URL situs.
  * "meta": true  -> entri tentang aplikasi/asisten; tidak ikut daftar topik.
  * "list_topics": true -> jawaban ditambah daftar topik yang bisa ditanyakan.
- * Taruh entri umum/meta di akhir file: jika skor seri, entri yang lebih awal menang.
+ *
+ * Pencocokan memakai pipeline WizdamNLP (sinonim, stemming, koreksi ejaan)
+ * dan peringkat BM25. Bobot field: keywords x3, title x2, answer x1.
  */
+
+import('lib.wizdam.lib.nlp.WizdamNLP');
 
 class WizdamKnowledgeBase {
 
     private const DEFAULT_LANG = 'id';
-    private const MIN_SCORE = 3;
+
+    /** Skor BM25 minimum agar jawaban dianggap relevan. */
+    private const MIN_SCORE = 1.0;
 
     /** @var array<string, array> */
     private static array $_cache = [];
+
+    /** @var array<string, array> Indeks per bahasa. */
+    private static array $_index = [];
 
     /**
      * Cari entri yang paling cocok dengan pertanyaan.
@@ -33,54 +42,47 @@ class WizdamKnowledgeBase {
      * @return array|null entri KB atau null jika tidak ada yang cukup cocok
      */
     public static function findBestMatch(string $query, string $locale): ?array {
-        $query = mb_strtolower(trim(strip_tags($query)));
-        if ($query === '') {
-            return null;
-        }
-
-        $best = null;
-        $bestScore = 0;
-        foreach (self::_load($locale) as $entry) {
-            $score = 0;
-            foreach ((array) ($entry['keywords'] ?? []) as $keyword) {
-                $keyword = mb_strtolower(trim((string) $keyword));
-                if ($keyword !== '' && self::containsWholeWord($query, $keyword)) {
-                    // Frasa multi-kata lebih spesifik daripada satu kata.
-                    $score += (strpos($keyword, ' ') !== false) ? 4 : 3;
-                }
-            }
-            foreach (self::tokenize((string) ($entry['title'] ?? '')) as $word) {
-                if (mb_strlen($word) >= 4 && self::containsWholeWord($query, $word)) {
-                    $score += 1;
-                }
-            }
-            if ($score > $bestScore) {
-                $bestScore = $score;
-                $best = $entry;
-            }
-        }
-
-        return ($bestScore >= self::MIN_SCORE) ? $best : null;
+        $match = self::findBestMatchScored($query, $locale);
+        return $match['entry'] ?? null;
     }
 
     /**
-     * Tebak bahasa pertanyaan (id/en) dari kata penanda; seri = bahasa locale.
+     * Seperti findBestMatch(), tetapi juga mengembalikan skor BM25-nya,
+     * agar hasil dari dua bahasa bisa dibandingkan.
      * @param string $query
-     * @param string $locale locale aplikasi, mis. 'en_US'
-     * @return string locale hasil, 'id_ID' atau 'en_US'
+     * @param string $locale
+     * @return array{entry: array, score: float}|null
+     */
+    public static function findBestMatchScored(string $query, string $locale): ?array {
+        if (trim(strip_tags($query)) === '') {
+            return null;
+        }
+        $index = self::_getIndex($locale);
+        if (empty($index['docs'])) {
+            return null;
+        }
+
+        $terms = WizdamNLP::analyze($query, $index['lang'], $index['vocab'], true);
+        if (empty($terms)) {
+            return null;
+        }
+
+        foreach (WizdamNLP::bm25($terms, $index['docs']) as $id => $score) {
+            // Wajib ada kecocokan di keywords/title, bukan hanya di teks jawaban.
+            if ($score >= self::MIN_SCORE && array_intersect($terms, $index['fieldTerms'][$id])) {
+                return ['entry' => $index['entries'][$id], 'score' => (float) $score];
+            }
+            break;
+        }
+        return null;
+    }
+
+    /**
+     * Tebak locale pertanyaan. Dipertahankan untuk kompatibilitas.
+     * @see WizdamNLP::detectLocale()
      */
     public static function detectLocale(string $query, string $locale): string {
-        static $id = ['yang','apa','apakah','bagaimana','cara','mengapa','kenapa','saya','anda','kamu','ini','itu',
-            'dan','untuk','dengan','tidak','bisa','dari','ke','di','lalu','sementara','aplikasi','naskah','jurnal',
-            'terkait','tentang','mau','ingin','tolong','gimana','dimana','kapan','siapa','sudah','belum'];
-        static $en = ['the','what','how','why','is','are','do','does','can','you','i','my','this','that','to',
-            'of','and','for','with','not','about','where','when','who','please','want','have','journal','article'];
-        $tokens = self::tokenize($query);
-        $scoreId = count(array_intersect($tokens, $id));
-        $scoreEn = count(array_intersect($tokens, $en));
-        if ($scoreId > $scoreEn) return 'id_ID';
-        if ($scoreEn > $scoreId) return 'en_US';
-        return $locale;
+        return WizdamNLP::detectLocale($query, $locale);
     }
 
     /**
@@ -122,12 +124,70 @@ class WizdamKnowledgeBase {
     }
 
     /**
+     * Bangun indeks BM25 untuk satu bahasa (sekali per request).
+     * @param string $locale
+     * @return array{lang:string, entries:array, docs:array, fieldTerms:array, vocab:array}
+     */
+    private static function _getIndex(string $locale): array {
+        $entries = self::_load($locale);
+        $lang = self::_langOf($locale);
+        if (!is_readable(dirname(__FILE__) . DIRECTORY_SEPARATOR . 'kb' . DIRECTORY_SEPARATOR . $lang . '.json')) {
+            $lang = self::DEFAULT_LANG; // _load() sudah jatuh ke file bahasa default
+        }
+        if (isset(self::$_index[$lang])) {
+            return self::$_index[$lang];
+        }
+
+        // Akar kata dikenal = kata pada keywords & judul (dipakai stemmer).
+        $roots = [];
+        foreach ($entries as $entry) {
+            $text = implode(' ', (array) ($entry['keywords'] ?? [])) . ' ' . ($entry['title'] ?? '');
+            foreach (WizdamNLP::analyze($text, $lang) as $t) $roots[$t] = true;
+            foreach (self::tokenize($text) as $t) $roots[$t] = true;
+        }
+
+        $docs = [];
+        $fieldTerms = [];
+        $vocab = $roots;
+        foreach ($entries as $id => $entry) {
+            $kw = WizdamNLP::analyze(implode(' . ', (array) ($entry['keywords'] ?? [])), $lang, $roots);
+            $title = WizdamNLP::analyze((string) ($entry['title'] ?? ''), $lang, $roots);
+            $answer = WizdamNLP::analyze((string) ($entry['answer'] ?? ''), $lang, $roots);
+
+            $tf = [];
+            WizdamNLP::addTerms($tf, $kw, 3.0);
+            WizdamNLP::addTerms($tf, $title, 2.0);
+            WizdamNLP::addTerms($tf, $answer, 1.0);
+            $docs[$id] = $tf;
+            $fieldTerms[$id] = array_values(array_unique(array_merge($kw, $title)));
+            foreach ($tf as $term => $unused) $vocab[$term] = true;
+        }
+
+        return self::$_index[$lang] = [
+            'lang' => $lang,
+            'entries' => $entries,
+            'docs' => $docs,
+            'fieldTerms' => $fieldTerms,
+            'vocab' => $vocab,
+        ];
+    }
+
+    /**
+     * @param string $locale
+     * @return string kode bahasa 2 huruf
+     */
+    private static function _langOf(string $locale): string {
+        $lang = strtolower(substr($locale, 0, 2));
+        return $lang !== '' ? $lang : self::DEFAULT_LANG;
+    }
+
+    /**
      * Muat entri KB untuk bahasa locale, fallback ke bahasa default.
      * @param string $locale
      * @return array
      */
     private static function _load(string $locale): array {
-        $lang = strtolower(substr($locale, 0, 2)) ?: self::DEFAULT_LANG;
+        $lang = self::_langOf($locale);
         if (isset(self::$_cache[$lang])) {
             return self::$_cache[$lang];
         }

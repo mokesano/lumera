@@ -29,6 +29,7 @@ import('lib.pkp.classes.help.HelpTopicSection');
 import('classes.handler.Handler');
 import('lib.wizdam.lib.nlp.WizdamNLP');
 import('lib.wizdam.lib.nlp.WizdamKnowledgeBase');
+import('lib.wizdam.lib.nlp.WizdamHelpSearch');
 
 class HelpHandler extends Handler {
     
@@ -236,37 +237,37 @@ class HelpHandler extends Handler {
         $topicDao = DAORegistry::getDAO('HelpTopicDAO');
 
         if (!empty($query)) {
-            // [LUMERA] Balas dalam bahasa pertanyaan, bukan hanya locale situs.
-            $locale = WizdamKnowledgeBase::detectLocale($query, $locale);
+            // [LUMERA] Bahasa balasan mengikuti pertanyaan. Jika tidak ada kata
+            // penanda bahasa (mis. "sistem pembayaran"), kedua basis pengetahuan
+            // dicoba dan skor tertinggi yang dipakai.
+            $detected = WizdamNLP::detectLocale($query, '');
+            $candidates = ($detected === '')
+                ? ['id_ID', 'en_US']
+                : [$detected, ($detected === 'id_ID') ? 'en_US' : 'id_ID'];
+            if ($detected !== '') {
+                $locale = $detected;
+            }
 
-            // [LUMERA] Opsi A: jawaban basis pengetahuan Lumera lebih dulu.
-            $kbEntry = WizdamKnowledgeBase::findBestMatch($query, $locale);
-            if ($kbEntry === null) {
-                // Bahasa tak terdeteksi jelas: coba basis pengetahuan bahasa lain.
-                $altLocale = ($locale === 'id_ID') ? 'en_US' : 'id_ID';
-                $kbEntry = WizdamKnowledgeBase::findBestMatch($query, $altLocale);
-                if ($kbEntry !== null) {
-                    $locale = $altLocale;
+            // Opsi A: basis pengetahuan Lumera (BM25 + sinonim + stemming + ejaan).
+            $best = null;
+            foreach ($candidates as $candidate) {
+                $match = WizdamKnowledgeBase::findBestMatchScored($query, $candidate);
+                if ($match !== null && ($best === null || $match['score'] > $best['score'])) {
+                    $best = $match + ['locale' => $candidate];
+                    if ($detected !== '') break; // bahasa jelas: hasil pertama cukup
                 }
             }
-            if ($kbEntry !== null) {
-                return $this->_formatKbOutput($kbEntry, $locale);
+            if ($best !== null) {
+                return $this->_formatKbOutput($best['entry'], $best['locale']);
             }
 
-            $filtered = WizdamNLP::filterKeywords($query, true, $locale);
-            $keyword = trim(PKPString::regexp_replace('/[^\w\s\.\-]/', '', strip_tags($filtered)));
-
-            if ($keyword === '') {
-                $keyword = trim(PKPString::regexp_replace('/[^\w\s\.\-]/', '', strip_tags($query)));
-            }
-
-            $topics = $topicDao->getTopicsByKeyword($keyword);
-
-            if (empty($topics)) {
+            // Opsi B: topik Help bawaan (BM25), ringkasan kalimat paling relevan.
+            $topic = WizdamHelpSearch::findBestTopic($query, $topicDao);
+            if ($topic === null) {
                 return $this->_getLocalizedMsg('search_fail', $locale, $query)
                     . $this->_formatTopicList($locale);
             }
-            return $this->_formatHelpOutput($topics[0], $this->_getLocalizedMsg('search_success', $locale), $locale, $query);
+            return $this->_formatHelpOutput($topic, $this->_getLocalizedMsg('search_success', $locale), $locale, $query);
         }
 
         $topicId = $this->_mapUrlToTopic($contextUrl);
@@ -323,31 +324,24 @@ class HelpHandler extends Handler {
      * @return string teks polos
      */
     private function _summarize(string $html, string $query): string {
-        // Tag Smarty di file help: {help_topic ... text="X"} -> X, tag lain dibuang.
-        $html = (string) preg_replace('/\{[a-z_]+[^{}]*?\btext="([^"]*)"[^{}]*\}/i', '$1', $html);
-        $html = (string) preg_replace('/\{\/?[a-z_$][^{}]*\}/i', '', $html);
-        $plain = html_entity_decode(strip_tags((string) preg_replace('/<[^>]+>/', ' $0 ', $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $plain = trim((string) preg_replace('/\s+/u', ' ', $plain));
+        // [LUMERA] Pipeline WizdamNLP yang sama dengan pencarian: kalimat dinilai
+        // dari jumlah term pertanyaan (stem/sinonim) yang dikandungnya.
+        $plain = WizdamHelpSearch::plainText($html);
         if ($plain === '') {
             return '';
         }
 
+        $lang = WizdamHelpSearch::getHelpLang();
         $sentences = preg_split('/(?<=[.!?])\s+/u', $plain, -1, PREG_SPLIT_NO_EMPTY) ?: [$plain];
-        $terms = array_filter(
-            WizdamKnowledgeBase::tokenize($query),
-            static fn(string $w): bool => mb_strlen($w) >= 3
-        );
+        $terms = array_unique(WizdamNLP::analyze($query, $lang));
 
         $scores = [];
-        foreach ($sentences as $idx => $sentence) {
-            $score = 0;
-            foreach ($terms as $term) {
-                if (WizdamKnowledgeBase::containsWholeWord($sentence, $term)) {
-                    $score++;
+        if (!empty($terms)) {
+            foreach ($sentences as $idx => $sentence) {
+                $score = count(array_intersect($terms, array_unique(WizdamNLP::analyze($sentence, $lang))));
+                if ($score > 0) {
+                    $scores[$idx] = $score;
                 }
-            }
-            if ($score > 0) {
-                $scores[$idx] = $score;
             }
         }
 
