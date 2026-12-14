@@ -491,6 +491,39 @@ class PublishedArticleDAO extends DAO {
     }
 
     /**
+     * [WIZDAM] ID artikel terbit terbaru lintas SEMUA jurnal aktif, urut
+     * tanggal terbit (terbaru), untuk feed level situs (root
+     * /feed/rss|rss2|atom).
+     * @param int $limit
+     * @return array<int> article_id terurut
+     */
+    public function getRecentPublishedArticleIdsAcrossJournals(int $limit = 27): array {
+        $limit = max(1, $limit);
+        $result = $this->retrieve(
+            'SELECT pa.article_id
+            FROM published_articles pa
+                JOIN articles a ON (a.article_id = pa.article_id)
+                JOIN issues i ON (i.issue_id = pa.issue_id)
+                JOIN journals j ON (j.journal_id = a.journal_id)
+            WHERE i.published = 1
+                AND a.status <> ' . STATUS_ARCHIVED . '
+                AND j.enabled = 1
+            ORDER BY pa.date_published DESC, pa.article_id DESC
+            LIMIT ' . (int) $limit
+        );
+
+        $ids = [];
+        while ($result && !$result->EOF) {
+            $row = $result->GetRowAssoc(false);
+            $ids[] = (int) $row['article_id'];
+            $result->MoveNext();
+        }
+        if ($result) $result->Close();
+
+        return $ids;
+    }
+
+    /**
      * [LUMERA PERF] Ambil HANYA access_status published article, tanpa memuat
      * objek lengkap (galley, supp file, settings). Syarat baris sama dengan
      * getPublishedArticleByArticleId() (artikel tidak berstatus ARCHIVED).

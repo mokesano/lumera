@@ -80,7 +80,15 @@ class WebFeedHandler extends Handler {
         $plugins = PluginRegistry::loadCategory('gateways');
         $plugin = $plugins['WebFeedGatewayPlugin'] ?? null;
 
-        if (!$plugin || !$plugin->fetch([$type], $request)) {
+        // Feed level situs, artikel terbaru dari semua jurnal aktif.
+        $served = false;
+        if ($plugin) {
+            $served = $request->getJournal()
+                ? $plugin->fetch([$type], $request)
+                : $plugin->fetchSite($type, $request);
+        }
+
+        if (!$served) {
             $request->redirect(null, 'index');
         }
     }

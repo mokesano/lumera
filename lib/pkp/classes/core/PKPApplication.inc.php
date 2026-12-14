@@ -228,6 +228,26 @@ class PKPApplication {
     }
 
     /**
+     * [WIZDAM] Plugin yang selalu dianggap aktif di level situs (root),
+     * tanpa pengaturan di database. Format: ['plugins.generic' => ['namaFolder']].
+     * Di-override oleh Application.
+     * @return array
+     */
+    public function getSiteActivePlugins(): array {
+        return [];
+    }
+
+    /**
+     * [WIZDAM] Apakah plugin termasuk daftar site-active.
+     * @param string $productType contoh 'plugins.generic'
+     * @param string $product nama folder plugin
+     * @return bool
+     */
+    public function isSiteActivePlugin(string $productType, string $product): bool {
+        return in_array($product, $this->getSiteActivePlugins()[$productType] ?? [], true);
+    }
+
+    /**
      * This function retrieves all enabled product versions.
      * @param string|null $category
      * @param int|null $mainContextId
@@ -262,7 +282,23 @@ class PKPApplication {
 
             /** @var VersionDAO $versionDao */
             $versionDao = DAORegistry::getDAO('VersionDAO');
-            $cache[$cacheKey] = (array) $versionDao->getCurrentProducts($settingContext);
+            $products = (array) $versionDao->getCurrentProducts($settingContext);
+
+            // [WIZDAM] Di root, plugin site-active ikut dimuat tanpa baris
+            // plugin_settings. Dijalankan sekali per request (ikut cache ini).
+            if ($contextDepth > 0 && $mainContextId === null) {
+                foreach ($this->getSiteActivePlugins() as $productType => $productNames) {
+                    foreach ($productNames as $productName) {
+                        if (isset($products[$productType][$productName])) continue;
+                        $version = $versionDao->getCurrentVersion($productType, $productName, true);
+                        if ($version) {
+                            $products[$productType][$productName] = $version;
+                        }
+                    }
+                }
+            }
+
+            $cache[$cacheKey] = $products;
         }
 
         $this->enabledProducts = $cache[$cacheKey];

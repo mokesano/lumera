@@ -2,14 +2,14 @@
 {**
  * plugins/generic/webFeed/templates/rss2.tpl
  *
- * Copyright (c) 2013-2019 Simon Fraser University
- * Copyright (c) 2003-2019 John Willinsky
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+ * Copyright (c) 2017-2026 Sangia Publishing House
+ * Copyright (c) 2017-2026 Rochmady and Team Lumera
+ * Distributed under the GNU GPL v3.
  *
  * RSS 2 feed template
  *
  *}
-<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://web.resource.org/cc/">
+<rss version="2.0" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://web.resource.org/cc/">
 	<channel>
 		{* required elements *}
 		<title>{$journal->getLocalizedTitle()|strip|escape:"html"}</title>
@@ -48,7 +48,7 @@
 		{* <category/> *}
 		{* <creativeCommons:license/> *}
 
-		<generator>OJS {$ojsVersion|escape}</generator>
+		<generator>Lumera {$ojsVersion|escape}</generator>
 		<docs>http://blogs.law.harvard.edu/tech/rss</docs>
 		<ttl>60</ttl>
 

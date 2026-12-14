@@ -42,7 +42,9 @@ class WebFeedPlugin extends GenericPlugin {
      */
     public function register(string $category, string $path): bool {
         if (parent::register($category, $path)) {
-            if ($this->getEnabled()) {
+            // [WIZDAM] Di level situs (root) plugin selalu aktif, tidak
+            // bergantung pada status plugin di jurnal (keputusan desain).
+            if ($this->getEnabled() || $this->_isSiteRequest()) {
                 HookRegistry::register('TemplateManager::display', [$this, 'callbackAddLinks']);
                 HookRegistry::register('PluginRegistry::loadCategory', [$this, 'callbackLoadCategory']);
                 HookRegistry::register('LoadHandler', [$this, 'callbackHandleShortURL']);
@@ -95,10 +97,6 @@ class WebFeedPlugin extends GenericPlugin {
      * @return bool
      */
     public function callbackAddLinks($hookName, $args) {
-        if (!$this->getEnabled()) {
-            return false;
-        }
-
         // Lumera Singleton Fallback
         $request = Application::get()->getRequest();
         $router = $request->getRouter();
@@ -108,7 +106,16 @@ class WebFeedPlugin extends GenericPlugin {
 
         $templateManager = $args[0];
         $currentJournal = $templateManager->get_template_vars('currentJournal');
+
+        // [WIZDAM] Beranda root: <link rel="alternate"> feed level situs.
         if (!$currentJournal) {
+            if ($this->_isSiteRequest()) {
+                $this->_addSiteFeedLinks($templateManager, $request, $router);
+            }
+            return false;
+        }
+
+        if (!$this->getEnabled()) {
             return false;
         }
 
@@ -150,13 +157,58 @@ class WebFeedPlugin extends GenericPlugin {
     }
 
     /**
+     * [WIZDAM] true bila request saat ini berada di level situs (root,
+     * tanpa jurnal). Aman dipanggil saat register() (router sudah dipilih
+     * Dispatcher sebelum plugin generic dimuat) maupun dari CLI (false).
+     * @return bool
+     */
+    private function _isSiteRequest(): bool {
+        $request = Application::get()->getRequest();
+        if (!$request) {
+            return false;
+        }
+        $router = $request->getRouter();
+        if (!$router instanceof PKPPageRouter) {
+            return false;
+        }
+        return $router->getContext($request, 1) === null;
+    }
+
+    /**
+     * [WIZDAM] Tambahkan <link rel="alternate"> feed situs di beranda root.
+     * @param TemplateManager $templateManager
+     * @param PKPRequest $request
+     * @param PKPPageRouter $router
+     */
+    private function _addSiteFeedLinks($templateManager, $request, $router): void {
+        $requestedPage = (string) $router->getRequestedPage($request);
+        if ($requestedPage !== '' && $requestedPage !== 'index') {
+            return;
+        }
+
+        $site = $request->getSite();
+        $siteTitle = $this->sanitize($site ? (string) $site->getLocalizedTitle() : '');
+
+        $atomUrl = htmlspecialchars($router->url($request, 'index', 'feed', 'atom'), ENT_QUOTES, 'UTF-8');
+        $rssUrl = htmlspecialchars($router->url($request, 'index', 'feed', 'rss'), ENT_QUOTES, 'UTF-8');
+        $rss2Url = htmlspecialchars($router->url($request, 'index', 'feed', 'rss2'), ENT_QUOTES, 'UTF-8');
+
+        $links = '<link rel="alternate" type="application/atom+xml" title="' . $siteTitle . ' (atom+xml)" href="' . $atomUrl . '" />'
+            . "\n\t" . '<link rel="alternate" type="application/rdf+xml" title="' . $siteTitle . ' (rdf+xml)" href="' . $rssUrl . '" />'
+            . "\n\t" . '<link rel="alternate" type="application/rss+xml" title="' . $siteTitle . ' (rss+xml)" href="' . $rss2Url . '" />';
+
+        $additionalHeadData = (string) $templateManager->get_template_vars('additionalHeadData');
+        $templateManager->assign('additionalHeadData', $additionalHeadData . "\n\t" . $links);
+    }
+
+    /**
      * Support short URLs (journal/feed/atom).
      * @param string $hookName
      * @param array $args
      * @return bool
      */
     public function callbackHandleShortURL($hookName, $args) {
-        if (!$this->getEnabled()) {
+        if (!$this->getEnabled() && !$this->_isSiteRequest()) {
             return false;
         }
 
