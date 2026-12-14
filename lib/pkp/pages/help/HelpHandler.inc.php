@@ -28,6 +28,7 @@ import('lib.pkp.classes.help.HelpTopicDAO');
 import('lib.pkp.classes.help.HelpTopicSection');
 import('classes.handler.Handler');
 import('lib.wizdam.lib.nlp.WizdamNLP');
+import('lib.wizdam.lib.nlp.WizdamKnowledgeBase');
 
 class HelpHandler extends Handler {
     
@@ -231,12 +232,16 @@ class HelpHandler extends Handler {
      * @return string
      */
     private function _getBotResponse(string $query, string $contextUrl, string $locale): string {
-        // [LUMERA FIX] Use union type in docblock to satisfy strict linters 
-        // that complain about DAORegistry::getDAO returning 'DAO' instead of 'HelpTopicDAO'.
         /** @var HelpTopicDAO|DAO $topicDao */
         $topicDao = DAORegistry::getDAO('HelpTopicDAO');
 
         if (!empty($query)) {
+            // [LUMERA] Opsi A: jawaban basis pengetahuan Lumera lebih dulu.
+            $kbEntry = WizdamKnowledgeBase::findBestMatch($query, $locale);
+            if ($kbEntry !== null) {
+                return $this->_formatKbOutput($kbEntry, $locale);
+            }
+
             $filtered = WizdamNLP::filterKeywords($query, true, $locale);
             $keyword = trim(PKPString::regexp_replace('/[^\w\s\.\-]/', '', strip_tags($filtered)));
 
@@ -249,7 +254,7 @@ class HelpHandler extends Handler {
             if (empty($topics)) {
                 return $this->_getLocalizedMsg('search_fail', $locale, $query);
             }
-            return $this->_formatHelpOutput($topics[0], $this->_getLocalizedMsg('search_success', $locale), $locale);
+            return $this->_formatHelpOutput($topics[0], $this->_getLocalizedMsg('search_success', $locale), $locale, $query);
         }
 
         $topicId = $this->_mapUrlToTopic($contextUrl);
@@ -268,38 +273,121 @@ class HelpHandler extends Handler {
      * @param mixed $topic
      * @param string $introText
      * @param string $locale
+     * @param string $query pertanyaan pengguna (kosong = tanpa pertanyaan)
      * @return string
      */
-    private function _formatHelpOutput($topic, string $introText, string $locale): string {
+    private function _formatHelpOutput($topic, string $introText, string $locale, string $query = ''): string {
         /** @var HelpTopic $topic */
         $title = htmlspecialchars((string) $topic->getTitle());
         
-        // [LUMERA] Ringkasan = teks polos gabungan section,
-        // dipotong ~300 karakter di batas kata (aman UTF-8, tanpa tag terpotong).
+        // [LUMERA] Opsi B: ringkasan = 2-3 kalimat paling relevan dengan
+        // pertanyaan, diambil dari teks polos gabungan section topik.
         $rawContent = '';
         foreach ((array) $topic->getSections() as $section) {
             $rawContent .= ' ' . (string) $section->getContent();
         }
-
-        $plain = html_entity_decode(strip_tags((string) preg_replace('/<[^>]+>/', ' $0 ', $rawContent)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $plain = trim((string) preg_replace('/\s+/u', ' ', $plain));
-        if (mb_strlen($plain) > 300) {
-            $cut = mb_substr($plain, 0, 300);
-            $space = mb_strrpos($cut, ' ');
-            $plain = ($space !== false ? mb_substr($cut, 0, $space) : $cut) . '...';
-        }
+        $plain = $this->_summarize($rawContent, $query);
         $content = htmlspecialchars($plain);
         
         $request = PKPApplication::getRequest();
         $link = $request->url(null, 'help', 'view', explode('/', $topic->getId()));
         $readMoreText = $this->_getLocalizedMsg('read_more', $locale);
 
-        return "<div style='margin-bottom:5px;'><i>{$introText}</i></div>
-                <h4 style='margin:0 0 5px 0; color:#004e82;'>{$title}</h4>
-                <div>{$content}</div>
-                <div style='margin-top:8px;'>
-                    <a href='{$link}' target='_blank' style='color:#004e82; font-weight:bold;'>📖 {$readMoreText}</a>
+        return "<div class='intro-text' style='margin-bottom:5px;'><i>{$introText}</i></div>
+                <h4 class='topic-title' style='margin:0 0 5px 0; color:#004e82;'>{$title}</h4>
+                <div class='summary'>{$content}</div>
+                <div class='link-summary' style='margin-top:8px;'>
+                    <a href='{$link}' target='_blank' class='read-more' style='color:#004e82; font-weight:bold;'>📖 {$readMoreText}</a>
                 </div>";
+    }
+
+    /**
+     * [LUMERA] Pilih kalimat paling relevan dari teks bantuan.
+     * Kalimat dinilai dari jumlah kata pertanyaan (kata utuh) yang dikandungnya;
+     * diambil maksimal 3 kalimat terbaik sesuai urutan aslinya. Tanpa kecocokan,
+     * dipakai 2 kalimat pertama. Panjang dibatasi ~450 karakter.
+     * @param string $html
+     * @param string $query
+     * @return string teks polos
+     */
+    private function _summarize(string $html, string $query): string {
+        // Tag Smarty di file help: {help_topic ... text="X"} -> X, tag lain dibuang.
+        $html = (string) preg_replace('/\{[a-z_]+[^{}]*?\btext="([^"]*)"[^{}]*\}/i', '$1', $html);
+        $html = (string) preg_replace('/\{\/?[a-z_$][^{}]*\}/i', '', $html);
+        $plain = html_entity_decode(strip_tags((string) preg_replace('/<[^>]+>/', ' $0 ', $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $plain = trim((string) preg_replace('/\s+/u', ' ', $plain));
+        if ($plain === '') {
+            return '';
+        }
+
+        $sentences = preg_split('/(?<=[.!?])\s+/u', $plain, -1, PREG_SPLIT_NO_EMPTY) ?: [$plain];
+        $terms = array_filter(
+            WizdamKnowledgeBase::tokenize($query),
+            static fn(string $w): bool => mb_strlen($w) >= 3
+        );
+
+        $scores = [];
+        foreach ($sentences as $idx => $sentence) {
+            $score = 0;
+            foreach ($terms as $term) {
+                if (WizdamKnowledgeBase::containsWholeWord($sentence, $term)) {
+                    $score++;
+                }
+            }
+            if ($score > 0) {
+                $scores[$idx] = $score;
+            }
+        }
+
+        if (!empty($scores)) {
+            arsort($scores);
+            $picked = array_slice(array_keys($scores), 0, 3);
+            sort($picked);
+        } else {
+            $picked = array_slice(array_keys($sentences), 0, 2);
+        }
+
+        $summary = '';
+        foreach ($picked as $idx) {
+            $candidate = trim($summary . ' ' . $sentences[$idx]);
+            if ($summary !== '' && mb_strlen($candidate) > 450) {
+                break;
+            }
+            $summary = $candidate;
+        }
+
+        if (mb_strlen($summary) > 450) {
+            $cut = mb_substr($summary, 0, 450);
+            $space = mb_strrpos($cut, ' ');
+            $summary = ($space !== false ? mb_substr($cut, 0, $space) : $cut) . '...';
+        }
+        return $summary;
+    }
+
+    /**
+     * [LUMERA] Format jawaban basis pengetahuan untuk chatbox.
+     * @param array $entry
+     * @param string $locale
+     * @return string
+     */
+    private function _formatKbOutput(array $entry, string $locale): string {
+        $title = htmlspecialchars((string) ($entry['title'] ?? ''));
+        $answer = nl2br(htmlspecialchars((string) ($entry['answer'] ?? '')));
+
+        $linkHtml = '';
+        $link = trim((string) ($entry['link'] ?? ''));
+        if ($link !== '') {
+            if (!preg_match('#^https?://#i', $link)) {
+                $request = PKPApplication::getRequest();
+                $link = rtrim($request->getBaseUrl(), '/') . '/' . ltrim($link, '/');
+            }
+            $linkHtml = "<div class='link-summary' style='margin-top:8px;'>
+                    <a href='" . htmlspecialchars($link) . "' target='_blank' style='color:#004e82; font-weight:bold;'>🔗 " . $this->_getLocalizedMsg('open_link', $locale) . "</a>
+                </div>";
+        }
+
+        return "<h4 class='topic-title' style='margin:0 0 5px 0; color:#004e82;'>{$title}</h4>
+                <div class='summary'>{$answer}</div>{$linkHtml}";
     }
 
     /**
@@ -319,7 +407,9 @@ class HelpHandler extends Handler {
             case 'context_found':
                 return $isIndo ? 'Panduan halaman ini:' : 'Guide for this page:';
             case 'greeting':
-                return $isIndo ? 'Halo! Saya Asisten Sangia. Ketik sesuatu untuk mencari panduan.' : 'Hello! I am Sangia Assistant. Ask me anything about the system.';
+                return $isIndo ? 'Halo! Saya Asisten Lumera. Ketik sesuatu untuk mencari panduan.' : 'Hello! I am Lumera Assistant. Ask me anything about the system.';
+            case 'open_link':
+                return $isIndo ? 'Buka tautan' : 'Open link';
             case 'read_more':
                 return $isIndo ? 'Baca Selengkapnya' : 'Read Full Article';
             default:

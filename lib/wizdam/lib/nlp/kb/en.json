@@ -1,0 +1,53 @@
+[
+  {
+    "title": "How to submit a manuscript",
+    "keywords": ["submit", "submission", "send manuscript", "manuscript", "upload manuscript", "submit article"],
+    "answer": "To submit a manuscript, log in to your account on the target journal and open the submission menu. Follow the steps: choose the section and article type, fill in the metadata (title, abstract, keywords, author details including ORCID), upload the manuscript file, then confirm. After submitting, you can track its status from the author dashboard."
+  },
+  {
+    "title": "Registering an account",
+    "keywords": ["register", "registration", "sign up", "create account", "new account"],
+    "answer": "Open the journal you want to work with and choose Register. Fill in your details and select your roles (reader, author, or reviewer). After registering you can log in and use the features of those roles."
+  },
+  {
+    "title": "Logging in and forgotten password",
+    "keywords": ["login", "log in", "sign in", "password", "forgot password", "reset password"],
+    "answer": "Use the Login menu with your username or email and password. If you forgot your password, use the forgotten password link on the login page; a reset link will be sent to your registered email."
+  },
+  {
+    "title": "Submission status and review process",
+    "keywords": ["status", "review", "reviewer", "peer review", "decision", "revision", "rejected", "accepted"],
+    "answer": "You can see the status of your manuscript in the author dashboard. A manuscript goes through initial editorial screening, peer review, and an editor decision (accept, revise, or decline). Each decision is also sent to you by email."
+  },
+  {
+    "title": "DOI and Crossref",
+    "keywords": ["doi", "crossref", "deposit", "doi metadata"],
+    "answer": "Published articles are assigned a DOI and their metadata is registered with Crossref by the journal managers. A DOI resolves at https://doi.org/ followed by the article's DOI, and it is shown on the article page."
+  },
+  {
+    "title": "RSS feed of new articles",
+    "keywords": ["rss", "feed", "atom", "subscribe", "subscription feed"],
+    "answer": "The latest articles from all journals are available as RSS 1.0, RSS 2.0 and Atom feeds. Each journal also has its own feed at /{journal}/feed/rss2. Add a feed address to your RSS reader to follow new publications.",
+    "link": "/feed/rss2"
+  },
+  {
+    "title": "Author ORCID",
+    "keywords": ["orcid", "orcid id"],
+    "answer": "Enter your ORCID iD in your account profile and in the author details when submitting. The ORCID is shown on the article page and included in the Crossref metadata, linking your work to your ORCID record."
+  },
+  {
+    "title": "Publication fees",
+    "keywords": ["fee", "fees", "apc", "pay", "payment", "invoice", "charge"],
+    "answer": "Publication fee policies differ per journal and are described on that journal's policy pages. If a journal charges fees, invoices and payment are available through your account."
+  },
+  {
+    "title": "Letter of Acceptance and certificates",
+    "keywords": ["loa", "letter of acceptance", "acceptance letter", "certificate"],
+    "answer": "For accepted manuscripts, documents such as a Letter of Acceptance (LoA) or a certificate can be accessed from the author dashboard when the journal provides them."
+  },
+  {
+    "title": "License and open access",
+    "keywords": ["license", "licence", "creative commons", "cc by", "open access", "copyright"],
+    "answer": "Open access articles can be read and downloaded free of charge. Each article's license (for example Creative Commons) is shown on the article page together with its reuse terms."
+  }
+]
