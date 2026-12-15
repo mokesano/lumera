@@ -234,14 +234,16 @@ class IndexHandler extends Handler {
         /** @var JournalDAO $journalDao */
         $journalDao = DAORegistry::getDAO('JournalDAO');
 
+        // [LUMERA] Redirect situs dicek PALING AWAL.
+        $redirectId = $site->getRedirect();
+        if ($redirectId && $journalDao && ($redirectJournal = $journalDao->getById((int) $redirectId)) !== null) {
+            $request->redirect($redirectJournal->getPath());
+        }
+
         // [LUMERA] STATS 2: ROOT EDITORIAL SYSTEM
         try {
             $siteStats = WizdamStats::getSiteWideStats();
-            
-            if (Config::getVar('debug', 'log_errors')) {
-                error_log("DEBUG IndexHandler (Site-Wide): Isi \$siteStats['journalsStats'] = " . print_r($siteStats['journalsStats'] ?? [], true)); 
-            }
-        
+
             if (is_array($siteStats) && !isset($siteStats['error'])) {
                 foreach ($siteStats as $key => $value) {
                     $templateMgr->assign((string) $key, $value);
@@ -268,11 +270,6 @@ class IndexHandler extends Handler {
             $templateMgr->assign('allTotalAuthors', 0);
         }
 
-        $redirectId = $site->getRedirect();
-        if ($redirectId && $journalDao && ($redirectJournal = $journalDao->getById((int) $redirectId)) !== null) {
-            $request->redirect($redirectJournal->getPath());
-        }
-        
         $templateMgr->assign('intro', $site->getLocalizedIntro());
         $templateMgr->assign('about', $site->getLocalizedAbout());
         $templateMgr->assign('journalFilesPath', $request->getBaseUrl() . '/' . Config::getVar('files', 'public_files_dir') . '/journals/');

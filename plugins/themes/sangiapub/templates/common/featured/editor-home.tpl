@@ -12,7 +12,7 @@
  *}
 
 {* Elemen HTML untuk menampilkan editor jurnal dan manager *}
-<section style="background-color: rgba(230, 242, 255, 0.85);" class="live-area-wrapper editorial-section-wrapper">
+<section style="background-color: rgba(230, 242, 255, 0.85);" class="live-area-wrapper editorial-section-wrapper u-mb-16">
     <div class="row raw">
         <section data-aa-region="aa-journal-editorial-section" class="editorial-section grid u-margin-m-top section-container column">
             <div class="editorial-header">

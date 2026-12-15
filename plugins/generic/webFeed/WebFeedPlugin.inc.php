@@ -6,7 +6,7 @@ declare(strict_types=1);
  * 
  * Copyright (c) 2017-2026 Sangia Lumera Publishing.
  * Copyright (c) 2024-2026 Rochmady and Code Lumera Team.
- * Distributed under the GNU GPL v3. For full terms see the file docs/COPYING
+ * Distributed under the GNU GPL v3.
  *
  * @class WebFeedPlugin
  * @ingroup plugins_block_webFeed
@@ -42,7 +42,9 @@ class WebFeedPlugin extends GenericPlugin {
      */
     public function register(string $category, string $path): bool {
         if (parent::register($category, $path)) {
-            if ($this->getEnabled()) {
+            // [WIZDAM] Di level situs (root) plugin selalu aktif, tidak
+            // bergantung pada status plugin di jurnal (keputusan desain).
+            if ($this->getEnabled() || $this->_isSiteRequest()) {
                 HookRegistry::register('TemplateManager::display', [$this, 'callbackAddLinks']);
                 HookRegistry::register('PluginRegistry::loadCategory', [$this, 'callbackLoadCategory']);
                 HookRegistry::register('LoadHandler', [$this, 'callbackHandleShortURL']);
@@ -95,10 +97,7 @@ class WebFeedPlugin extends GenericPlugin {
      * @return bool
      */
     public function callbackAddLinks($hookName, $args) {
-        if (!$this->getEnabled()) {
-            return false;
-        }
-
+        // Lumera Singleton Fallback
         $request = Application::get()->getRequest();
         $router = $request->getRouter();
         if (!($router instanceof PKPPageRouter)) {
@@ -107,7 +106,16 @@ class WebFeedPlugin extends GenericPlugin {
 
         $templateManager = $args[0];
         $currentJournal = $templateManager->get_template_vars('currentJournal');
+
+        // [WIZDAM] Beranda root: <link rel="alternate"> feed level situs.
         if (!$currentJournal) {
+            if ($this->_isSiteRequest()) {
+                $this->_addSiteFeedLinks($templateManager, $request, $router);
+            }
+            return false;
+        }
+
+        if (!$this->getEnabled()) {
             return false;
         }
 
@@ -132,12 +140,13 @@ class WebFeedPlugin extends GenericPlugin {
             $additionalHeadData = (string) $templateManager->get_template_vars('additionalHeadData');
             $baseUrl = rtrim((string) $currentJournal->getUrl(), '/');
 
+            // [WIZDAM] URL publik feed/* (proxy WebFeedHandler), bukan gateway.
             $feedUrl1 = '<link rel="alternate" type="application/atom+xml" title="' . $journalTitle .
-                        ' (atom+xml)" href="' . $baseUrl . '/gateway/plugin/WebFeedGatewayPlugin/atom" />';
+                        ' (atom+xml)" href="' . $baseUrl . '/feed/atom" />';
             $feedUrl2 = '<link rel="alternate" type="application/rdf+xml" title="' . $journalTitle .
-                        ' (rdf+xml)" href="' . $baseUrl . '/gateway/plugin/WebFeedGatewayPlugin/rss" />';
+                        ' (rdf+xml)" href="' . $baseUrl . '/feed/rss" />';
             $feedUrl3 = '<link rel="alternate" type="application/rss+xml" title="' . $journalTitle .
-                        ' (rss+xml)" href="' . $baseUrl . '/gateway/plugin/WebFeedGatewayPlugin/rss2" />';
+                        ' (rss+xml)" href="' . $baseUrl . '/feed/rss2" />';
 
             $templateManager->assign('additionalHeadData',
                 $additionalHeadData . "\n\t" . $feedUrl1 . "\n\t" . $feedUrl2 . "\n\t" . $feedUrl3
@@ -148,42 +157,99 @@ class WebFeedPlugin extends GenericPlugin {
     }
 
     /**
+     * [WIZDAM] true bila request saat ini berada di level situs (root,
+     * tanpa jurnal). Aman dipanggil saat register() (router sudah dipilih
+     * Dispatcher sebelum plugin generic dimuat) maupun dari CLI (false).
+     * @return bool
+     */
+    private function _isSiteRequest(): bool {
+        $request = Application::get()->getRequest();
+        if (!$request) {
+            return false;
+        }
+        $router = $request->getRouter();
+        if (!$router instanceof PKPPageRouter) {
+            return false;
+        }
+        return $router->getContext($request, 1) === null;
+    }
+
+    /**
+     * [WIZDAM] Tambahkan <link rel="alternate"> feed situs di beranda root.
+     * @param TemplateManager $templateManager
+     * @param PKPRequest $request
+     * @param PKPPageRouter $router
+     */
+    private function _addSiteFeedLinks($templateManager, $request, $router): void {
+        $requestedPage = (string) $router->getRequestedPage($request);
+        if ($requestedPage !== '' && $requestedPage !== 'index') {
+            return;
+        }
+
+        $site = $request->getSite();
+        $siteTitle = $this->sanitize($site ? (string) $site->getLocalizedTitle() : '');
+
+        $atomUrl = htmlspecialchars($router->url($request, 'index', 'feed', 'atom'), ENT_QUOTES, 'UTF-8');
+        $rssUrl = htmlspecialchars($router->url($request, 'index', 'feed', 'rss'), ENT_QUOTES, 'UTF-8');
+        $rss2Url = htmlspecialchars($router->url($request, 'index', 'feed', 'rss2'), ENT_QUOTES, 'UTF-8');
+
+        $links = '<link rel="alternate" type="application/atom+xml" title="' . $siteTitle . ' (atom+xml)" href="' . $atomUrl . '" />'
+            . "\n\t" . '<link rel="alternate" type="application/rdf+xml" title="' . $siteTitle . ' (rdf+xml)" href="' . $rssUrl . '" />'
+            . "\n\t" . '<link rel="alternate" type="application/rss+xml" title="' . $siteTitle . ' (rss+xml)" href="' . $rss2Url . '" />';
+
+        $additionalHeadData = (string) $templateManager->get_template_vars('additionalHeadData');
+        $templateManager->assign('additionalHeadData', $additionalHeadData . "\n\t" . $links);
+    }
+
+    /**
      * Support short URLs (journal/feed/atom).
      * @param string $hookName
      * @param array $args
      * @return bool
      */
     public function callbackHandleShortURL($hookName, $args) {
-        if (!$this->getEnabled()) {
+        if (!$this->getEnabled() && !$this->_isSiteRequest()) {
             return false;
         }
 
         $page = $args[0];
-        $op   = $args[1];
+        $op =& $args[1];
+
+        // URL lama dipindahkan permanen (301) ke feed/{rss|rss2|atom}.
+        if ($page === 'gateway' && $op === 'plugin') {
+            $request = Application::get()->getRequest();
+            $router = $request->getRouter();
+            if (!$router instanceof PKPPageRouter) {
+                return false;
+            }
+            $pathArgs = $router->getRequestedArgs($request);
+            if (($pathArgs[0] ?? '') === 'WebFeedGatewayPlugin') {
+                $type = (string) ($pathArgs[1] ?? '');
+                $targetUrl = in_array($type, ['rss', 'rss2', 'atom'], true)
+                    ? $router->url($request, null, 'feed', $type)
+                    : $router->url($request, null, 'index');
+                header('Location: ' . $targetUrl, true, 301);
+                exit();
+            }
+            return false;
+        }
 
         if ($page !== 'feed') {
             return false;
         }
 
-        // Lumera Singleton Fallback
-        $request = Application::get()->getRequest();
-
-        // [WIZDAM] Replace deprecated static Request::redirect with instance method
-        switch ($op) {
-            case 'atom':
-                $request->redirect(null, 'gateway', 'plugin', ['WebFeedGatewayPlugin', 'atom']);
-                break;
-            case 'rss':
-                $request->redirect(null, 'gateway', 'plugin', ['WebFeedGatewayPlugin', 'rss']);
-                break;
-            case 'rss2':
-                $request->redirect(null, 'gateway', 'plugin', ['WebFeedGatewayPlugin', 'rss2']);
-                break;
-            default:
-                $request->redirect(null, 'index');
+        // [WIZDAM] Proxy tanpa redirect: halaman feed/* ditangani
+        // WebFeedHandler (di dalam plugin, tanpa folder pages/feed).
+        if (!in_array($op, ['rss', 'rss2', 'atom'], true)) {
+            $op = 'index';
         }
 
-        return false;
+        if (!defined('HANDLER_CLASS')) {
+            define('HANDLER_CLASS', 'WebFeedHandler');
+        }
+        $this->import('WebFeedHandler');
+
+        return true;
     }
 
     /**

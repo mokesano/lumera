@@ -87,20 +87,199 @@ class AuthorDAO extends PKPAuthorDAO {
             $params
         );
 
+        // [LUMERA PERF] Kumpulkan ID dulu (urutan dipertahankan), lalu muat
+        // SEMUA artikel dalam satu query lewat getPublishedArticlesByArticleIds()
+        // -- sebelumnya satu getPublishedArticleByArticleId() per artikel (N+1).
+        $articleIds = [];
         while (!$result->EOF) {
             $row = $result->getRowAssoc(false);
-            $publishedArticle = $publishedArticleDao->getPublishedArticleByArticleId($row['submission_id']);
-            if ($publishedArticle) {
-                $publishedArticles[] = $publishedArticle;
-            }
+            $articleIds[] = (int) $row['submission_id'];
             $result->moveNext();
-            unset($publishedArticle);
         }
 
         $result->Close();
         unset($result);
 
+        $articlesById = $publishedArticleDao->getPublishedArticlesByArticleIds($articleIds);
+        foreach ($articleIds as $articleId) {
+            if (isset($articlesById[$articleId])) {
+                $publishedArticles[] = $articlesById[$articleId];
+            }
+        }
+
         return $publishedArticles;
+    }
+
+    /**
+     * [LUMERA] Ambil SEMUA record penulis (author_id, email, url, ORCID) yang
+     * cocok dengan identitas yang sama persis dipakai daftar artikel di
+     * halaman detail penulis (getPublishedArticlesForAuthor): nama depan,
+     * tengah, belakang, afiliasi, negara, artikel terbit, dan jurnal.
+     *
+     * Dipakai agar halaman detail mencocokkan user dari record penulis YANG
+     * SAMA dengan yang tampil di author index (baris author index juga
+     * dibentuk dari email + ORCID record penulis tersebut), bukan dari record
+     * acak yang kebetulan bernama sama (getAuthorIdByName LIMIT 1).
+     *
+     * Urutan: record ber-ORCID dulu, lalu yang ber-email, lalu author_id
+     * terbaru -- supaya pencocokan mencoba bukti terkuat lebih dulu.
+     * 
+     * @param int|null $journalId (null jika tidak ada batasan)
+     * @param string $firstName
+     * @param string $middleName
+     * @param string $lastName
+     * @param string $affiliation
+     * @param string $country
+     * @return array List of ['author_id' => int, 'email' => ?string, 'url' => ?string, 'orcid' => ?string]
+     */
+    public function getAuthorRecordsForIdentity($journalId, $firstName, $middleName, $lastName, $affiliation, $country) {
+        $params = [
+            'orcid',
+            'affiliation',
+            $firstName,
+            $middleName,
+            $lastName,
+            $affiliation,
+            $country
+        ];
+        if ($journalId !== null) $params[] = (int) $journalId;
+
+        $result = $this->retrieve(
+            'SELECT DISTINCT
+                aa.author_id,
+                aa.email,
+                aa.url,
+                ao.setting_value AS orcid
+            FROM authors aa
+                LEFT JOIN articles a ON (aa.submission_id = a.article_id)
+                LEFT JOIN author_settings ao ON (ao.author_id = aa.author_id AND ao.setting_name = ?)
+                LEFT JOIN author_settings asl ON (asl.author_id = aa.author_id AND asl.setting_name = ?)
+            WHERE aa.first_name = ?
+                AND a.status = ' . STATUS_PUBLISHED . '
+                AND (aa.middle_name = ?' . (empty($middleName) ? ' OR aa.middle_name IS NULL' : '') . ')
+                AND aa.last_name = ?
+                AND (asl.setting_value = ?' . (empty($affiliation) ? ' OR asl.setting_value IS NULL' : '') . ')
+                AND (aa.country = ?' . (empty($country) ? ' OR aa.country IS NULL' : '') . ') ' .
+                ($journalId !== null ? (' AND a.journal_id = ?') : '') . '
+            ORDER BY (ao.setting_value IS NULL OR ao.setting_value = \'\') ASC,
+                (aa.email IS NULL OR aa.email = \'\') ASC,
+                aa.author_id DESC',
+            $params
+        );
+
+        $records = [];
+        $seen = [];
+        while ($result && !$result->EOF) {
+            $row = $result->GetRowAssoc(false);
+            $id = (int) $row['author_id'];
+            if (!isset($seen[$id])) {
+                $seen[$id] = true;
+                $records[] = [
+                    'author_id' => $id,
+                    'email' => ($row['email'] ?? '') !== '' ? (string) $row['email'] : null,
+                    'url' => ($row['url'] ?? '') !== '' ? (string) $row['url'] : null,
+                    'orcid' => ($row['orcid'] ?? '') !== '' ? (string) $row['orcid'] : null,
+                ];
+            }
+            $result->MoveNext();
+        }
+        if ($result) $result->Close();
+
+        return $records;
+    }
+
+    /**
+     * [LUMERA PERF] Muat penulis untuk banyak submission sekaligus: TEPAT 2
+     * query (authors + author_settings) berapa pun jumlah artikel/penulisnya.
+     * Hasil identik dengan getAuthorsBySubmissionId() per submission (urutan
+     * seq, settings termasuk locale, hook _returnAuthorFromRow tetap dipanggil).
+     *
+     * @param array $submissionIds
+     * @return array [submissionId => Author[]] -- setiap ID yang diminta selalu
+     *               punya entri (array kosong jika tidak ada penulis).
+     */
+    public function getAuthorsBySubmissionIds(array $submissionIds) {
+        $submissionIds = array_values(array_unique(array_filter(array_map('intval', $submissionIds))));
+        $authorsBySubmission = array_fill_keys($submissionIds, []);
+        if (empty($submissionIds)) return $authorsBySubmission;
+
+        $rows = [];
+        $authorIds = [];
+        foreach (array_chunk($submissionIds, 500) as $chunk) {
+            $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+            $result = $this->retrieve(
+                "SELECT * FROM authors WHERE submission_id IN ($placeholders) ORDER BY submission_id, seq",
+                $chunk
+            );
+            while ($result && !$result->EOF) {
+                $row = $result->GetRowAssoc(false);
+                $rows[] = $row;
+                $authorIds[] = (int) $row['author_id'];
+                $result->MoveNext();
+            }
+            if ($result) $result->Close();
+        }
+
+        $settingsByAuthor = [];
+        foreach (array_chunk($authorIds, 500) as $chunk) {
+            if (empty($chunk)) continue;
+            $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+            $result = $this->retrieve(
+                "SELECT * FROM author_settings WHERE author_id IN ($placeholders)",
+                $chunk
+            );
+            while ($result && !$result->EOF) {
+                $settingRow = $result->GetRowAssoc(false);
+                $settingsByAuthor[(int) $settingRow['author_id']][] = $settingRow;
+                $result->MoveNext();
+            }
+            if ($result) $result->Close();
+        }
+
+        foreach ($rows as $row) {
+            $author = $this->_returnAuthorFromRowWithSettings($row, $settingsByAuthor[(int) $row['author_id']] ?? []);
+            $authorsBySubmission[(int) $row['submission_id']][] = $author;
+        }
+
+        return $authorsBySubmission;
+    }
+
+    /**
+     * [LUMERA PERF] Sama persis dengan PKPAuthorDAO::_returnAuthorFromRow(),
+     * kecuali settings diambil dari baris yang sudah dimuat batch (bukan
+     * satu query getDataObjectSettings() per penulis).
+     * @param array $row Baris tabel authors
+     * @param array $settingRows Baris author_settings milik penulis ini
+     * @return Author
+     */
+    protected function _returnAuthorFromRowWithSettings($row, array $settingRows) {
+        $author = $this->newDataObject();
+        $author->setId((int) $row['author_id']);
+        $author->setSubmissionId((int) $row['submission_id']);
+        $author->setFirstName((string) $row['first_name']);
+        $author->setMiddleName((string) $row['middle_name']);
+        $author->setLastName((string) $row['last_name']);
+        $author->setSuffix(isset($row['suffix']) ? (string) $row['suffix'] : null);
+        $author->setCountry((string) $row['country']);
+        $author->setEmail((string) $row['email']);
+        $author->setUrl((string) $row['url']);
+        $author->setUserGroupId(isset($row['user_group_id']) ? (int) $row['user_group_id'] : null);
+        $author->setPrimaryContact((int) $row['primary_contact']);
+        $author->setSequence((int) $row['seq']);
+
+        foreach ($settingRows as $settingRow) {
+            $author->setData(
+                $settingRow['setting_name'],
+                $this->convertFromDB($settingRow['setting_value'], $settingRow['setting_type']),
+                empty($settingRow['locale']) ? null : $settingRow['locale']
+            );
+        }
+
+        $tempAuthor = $author;
+        $tempRow = $row;
+        HookRegistry::dispatch('AuthorDAO::_returnAuthorFromRow', [&$tempAuthor, &$tempRow]);
+
+        return $author;
     }
 
     /**

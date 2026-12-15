@@ -17,14 +17,14 @@ declare(strict_types=1);
 
 import('lib.pkp.classes.help.HelpTopic');
 import('lib.pkp.classes.help.PKPHelp');
-import('lib.pkp.classes.help.HelpTopicSection'); // Import yang hilang
+import('lib.pkp.classes.help.HelpTopicSection');
 
 class HelpTopicDAO extends XMLDAO {
     
     /**
      * Constructor
      */
-    public function __construct() { // Mengganti nama konstruktor
+    public function __construct() {
         parent::__construct();
     }
 
@@ -44,13 +44,13 @@ class HelpTopicDAO extends XMLDAO {
      * @param $topicId string
      * @return FileCache
      */
-    protected function _getCache($topicId) { // Menghapus reference (&)
-        $cache = Registry::get('helpTopicCache', true, null); // Menghapus reference (&)
+    protected function _getCache($topicId) {
+        $cache = Registry::get('helpTopicCache', true, null);
         $locale = PKPHelp::getLocale();
 
         if (!isset($cache[$locale][$topicId])) {
-            $help = PKPHelp::getHelp(); // Menghapus reference (&)
-            $cacheManager = CacheManager::getManager(); // Menghapus reference (&)
+            $help = PKPHelp::getHelp();
+            $cacheManager = CacheManager::getManager();
             $cache[$locale][$topicId] = $cacheManager->getFileCache('help-topic-' . $locale, $topicId, array($this, '_cacheMiss'));
 
             // Check to see if the cache info is outdated.
@@ -60,9 +60,9 @@ class HelpTopicDAO extends XMLDAO {
                 $cache[$locale][$topicId]->flush();
             }
         }
-        Registry::set('helpTopicCache', $cache); // Menyimpan kembali ke registry
+        Registry::set('helpTopicCache', $cache);
 
-        return $cache[$locale][$topicId]; // Menghapus reference (&)
+        return $cache[$locale][$topicId];
     }
 
     /**
@@ -70,17 +70,15 @@ class HelpTopicDAO extends XMLDAO {
      * @param $topicId string
      * @return HelpMappingFile|null
      */
-    public function getMappingFile($topicId) { // Menghapus reference (&)
-        $help = PKPHelp::getHelp(); // Menghapus reference (&)
-        $mappingFiles = $help->getMappingFiles(); // Menghapus reference (&)
+    public function getMappingFile($topicId) {
+        $help = PKPHelp::getHelp();
+        $mappingFiles = $help->getMappingFiles();
 
         for ($i = 0; $i < count($mappingFiles); $i++) {
-            // "foreach by reference" hack (diganti dengan akses langsung)
-            $mappingFile = $mappingFiles[$i]; // Menghapus reference (&)
+            $mappingFile = $mappingFiles[$i];
             if ($mappingFile->containsTopic($topicId)) return $mappingFile;
-            // unset($mappingFile); // Tidak diperlukan lagi
         }
-        return null; // Menghapus reference (&) pada returner
+        return null;
     }
 
     /**
@@ -89,11 +87,10 @@ class HelpTopicDAO extends XMLDAO {
      * @return string|null
      */
     public function getFilename($topicId) {
-        // [WIZDAM FIX] Jika topicId null, langsung return null tanpa proses
         if ($topicId === null) {
             return null;
         }
-        // Menghapus reference (&)
+
         $mappingFile = $this->getMappingFile($topicId);
         return $mappingFile ? $mappingFile->getTopicFilename($topicId) : null;
     }
@@ -115,20 +112,20 @@ class HelpTopicDAO extends XMLDAO {
             Registry::set('system.debug.notes', $notes);
 
             if ($helpFile === null || !file_exists($helpFile)) {
-                return false; // file tidak ditemukan, kembalikan false
+                return false;
             }
 
             $data = $this->parseStruct($helpFile);
 
             if ($data === false || !is_array($data) || !isset($data['topic'])) {
-                return false; // struktur XML tidak valid
+                return false;
             }
 
             $cache->setEntireCache($data);
-            Registry::set('helpTopicData', $data); // simpan juga ke registry
+            Registry::set('helpTopicData', $data);
         }
 
-        return $data; // kembalikan data yang sudah divalidasi
+        return $data;
     }
 
     /**
@@ -187,10 +184,12 @@ class HelpTopicDAO extends XMLDAO {
      * @param $keyword string
      * @return array matching HelpTopics
      */
-    public function getTopicsByKeyword($keyword) { // Menghapus reference (&)
-        $keyword = PKPString::strtolower($keyword);
+    public function getTopicsByKeyword($keyword) {
+        $keyword = PKPString::strtolower((string) $keyword);
+        // [LUMERA] Kata kunci kosong: substr_count() PHP 8 melempar ValueError.
+        if ($keyword === '') return array();
         $matchingTopics = array();
-        $help = PKPHelp::getHelp(); // Menghapus reference (&)
+        $help = PKPHelp::getHelp();
 
         foreach ($help->getSearchPaths() as $searchPath => $mappingFile) {
             $dir = @opendir($searchPath); // @ ditambahkan untuk menekan warning jika direktori tidak ada
@@ -220,7 +219,7 @@ class HelpTopicDAO extends XMLDAO {
      * @param $dir string
      * @modifies $matchingTopics array by reference by making appropriate calls to functions
      */
-    protected function searchDirectory($mappingFile, &$matchingTopics, $keyword, $dir) { // Menghapus reference (&) pada $mappingFile, mempertahankan pada $matchingTopics karena dimodifikasi
+    protected function searchDirectory($mappingFile, &$matchingTopics, $keyword, $dir) {
         $currDir = @opendir($dir);
         if ($currDir === false) return; // Skip jika direktori tidak dapat dibuka
 
@@ -244,19 +243,20 @@ class HelpTopicDAO extends XMLDAO {
      * @param $keyword string
      * @param $dir string
      * @param $file string
-     * @modifies $matchingTopics array by reference
      */
-    protected function scanTopic($mappingFile, &$matchingTopics, $keyword, $dir, $file) { // Menghapus reference (&) pada $mappingFile, mempertahankan pada $matchingTopics karena dimodifikasi
+    protected function scanTopic($mappingFile, &$matchingTopics, $keyword, $dir, $file) {
         if (preg_match('/^\d{6,6}\.xml$/', $file)) {
             $topicId = $mappingFile->getTopicIdForFilename($dir . DIRECTORY_SEPARATOR . $file);
-            $topic = $this->getTopic($topicId); // Menghapus reference (&)
+            $topic = $this->getTopic($topicId);
 
             if ($topic) {
-                $numMatches = PKPString::substr_count(PKPString::strtolower($topic->getTitle()), $keyword);
+                $numMatches = $this->_countWholeWord((string) $topic->getTitle(), $keyword);
 
+                // [LUMERA] Cast (string): <section> di file help umumnya tanpa title (null),
+                // yang memicu TypeError di bawah strict_types.
                 foreach ($topic->getSections() as $section) {
-                    $numMatches += PKPString::substr_count(PKPString::strtolower($section->getTitle()), $keyword);
-                    $numMatches += PKPString::substr_count(PKPString::strtolower($section->getContent()), $keyword);
+                    $numMatches += $this->_countWholeWord((string) $section->getTitle(), $keyword);
+                    $numMatches += $this->_countWholeWord(strip_tags((string) $section->getContent()), $keyword);
                 }
 
                 if ($numMatches > 0) {
@@ -266,5 +266,19 @@ class HelpTopicDAO extends XMLDAO {
             }
         }
     }
+
+    /**
+     * [LUMERA] Hitung kemunculan kata kunci sebagai kata utuh (bukan potongan
+     * kata), mis. "apa" tidak cocok dengan "Apache". Tidak peka huruf besar.
+     * @param string $text
+     * @param string $keyword sudah lowercase
+     * @return int
+     */
+    protected function _countWholeWord(string $text, string $keyword): int {
+        $pattern = '/(?<![\p{L}\p{N}])' . preg_quote($keyword, '/') . '(?![\p{L}\p{N}])/iu';
+        $count = preg_match_all($pattern, $text);
+        return $count === false ? 0 : $count;
+    }
+    
 }
 ?>

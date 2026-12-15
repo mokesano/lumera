@@ -2,7 +2,7 @@
  * @file templates/common/chatbox.tpl
  *
  * Copyright (c) 2017-2026 Sangia Publishing House
- * Copyright (c) 2017-2026 Rochmady
+ * Copyright (c) 2017-2026 Rochmady and Lumera Team
  * Distributed under the GNU GPL v3.
  * 
  * Chatbox chatbot Sangia.
@@ -145,6 +145,8 @@
 </style>
 
 <script>
+// [LUMERA] URL chat dibentuk server (konteks situs, tanpa /index/ agar tidak kena redirect 301).
+var wizdamChatUrl = '{url journal="index" page="help" op="chat" escape=false}';
 {literal}
 const WizdamChat = (function() {
     const DOM = {
@@ -219,13 +221,7 @@ const WizdamChat = (function() {
         formData.append('context', window.location.href);
 
         try {
-            // ... (Kode fetch/AJAX tetap sama, targetUrl) ...
-            const currentUrl = window.location.href;
-            const baseUrl = currentUrl.substring(0, currentUrl.indexOf('/index.php'));
-            const siteWideSlug = 'index'; 
-            const targetUrl = baseUrl + '/index.php/' + siteWideSlug + '/help/chat';
-            
-            const response = await fetch(targetUrl, {
+            const response = await fetch(wizdamChatUrl, {
                 method: 'POST',
                 body: formData
             });
@@ -238,15 +234,19 @@ const WizdamChat = (function() {
             await delay(800); 
             showTyping(false); // Matikan Typing Dots
             
+            // [LUMERA] Terima {replies: [...]} maupun {reply: "..."}.
+            const replies = Array.isArray(data.replies) ? data.replies
+                : (typeof data.reply === 'string' ? [data.reply] : null);
+
             // --- LOOP BARU: Mengirim setiap pesan dari array ---
-            if (data.replies && Array.isArray(data.replies)) {
+            if (replies) {
                 
-                for (let i = 0; i < data.replies.length; i++) {
+                for (let i = 0; i < replies.length; i++) {
                     // Tampilkan pesan
-                    appendBotMessage(data.replies[i]);
+                    appendBotMessage(replies[i]);
                     
                     // Delay 300ms antar gelembung pesan untuk efek percakapan alami
-                    if (i < data.replies.length - 1) {
+                    if (i < replies.length - 1) {
                          await delay(300);
                     }
                 }
@@ -260,7 +260,7 @@ const WizdamChat = (function() {
             await delay(500); 
             showTyping(false);
             
-            const errorMessage = "⚠️ Kesalahan koneksi. Pastikan rute '/index/help/chat' aktif di server, dan tidak ada Fatal Error PHP.";
+            const errorMessage = "⚠️ Kesalahan koneksi. Pastikan rute '/help/chat' aktif di server, dan tidak ada Fatal Error PHP.";
             appendBotMessage(errorMessage);
         }
     }

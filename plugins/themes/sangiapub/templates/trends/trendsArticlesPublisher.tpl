@@ -31,7 +31,7 @@
                                     <article class="u-full-height c-card c-card--flush" itemscope="" itemtype="http://schema.org/ScholarlyArticle">
                                         <div class="c-card__layout u-full-height">
                                             {if $article.cover_image.file_exists}
-                                            <div class="c-card__image"><picture><source type="image/webp" srcset="{$article.cover_image.file_url}?as=webp 450w,{$article.cover_image.file_url}?as=webp 735w" sizes="(max-width: 1024px) 450px,(max-width: 100vw) 735px,735px"><img src="{$article.cover_image.file_url}" alt="{$article.title|escape}" itemprop="image"></picture>
+                                            <div class="c-card__image"><picture><source type="image/webp" srcset="{$article.cover_image.file_url}?as=webp 450w,{$article.cover_image.file_url}?as=webp 735w" sizes="(max-width: 1024px) 450px,(max-width: 100vw) 735px,735px"><img src="{$article.cover_image.file_url}" alt="{$article.title|escape}"{if $article.cover_image.width && $article.cover_image.height} width="{$article.cover_image.width|escape}" height="{$article.cover_image.height|escape}"{/if} fetchpriority="high" itemprop="image"></picture>
                                             </div>
                                             {/if}
                                             <div class="c-card__body u-display-flex u-flex-direction-column">

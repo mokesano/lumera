@@ -239,12 +239,29 @@ class UserDAO extends PKPUserDAO {
         // 1. [DIPERKUAT] ORCID dan nama harus SAMA-SAMA identik ke user yang SAMA.
         if (!empty($orcid) && !empty($firstName) && !empty($lastName)) {
             $cleanOrcid = preg_replace('/(https?:\/\/)?(orcid\.org\/)?/', '', $orcid);
+            // [LUMERA PERF] Pencocokan PERSIS terhadap bentuk-bentuk ORCID yang
+            // umum tersimpan, menggantikan LIKE '%...%' yang memaksa scan seluruh
+            // user_settings. Bentuk lain di luar daftar ini tetap tertangani oleh
+            // fallback email di langkah 2.
+            $cleanOrcid = trim((string) $cleanOrcid, " /");
+            $orcidVariants = array_values(array_unique([
+                $cleanOrcid,
+                strtoupper($cleanOrcid),
+                'https://orcid.org/' . $cleanOrcid,
+                'http://orcid.org/' . $cleanOrcid,
+                'orcid.org/' . $cleanOrcid,
+                'https://orcid.org/' . $cleanOrcid . '/',
+                'http://orcid.org/' . $cleanOrcid . '/',
+                'https://orcid.org/' . strtoupper($cleanOrcid),
+                'http://orcid.org/' . strtoupper($cleanOrcid),
+            ]));
+            $orcidPlaceholders = implode(',', array_fill(0, count($orcidVariants), '?'));
             $result = $this->retrieve(
                 "SELECT u.user_id FROM users u
                  JOIN user_settings us ON u.user_id = us.user_id AND us.setting_name = 'orcid'
-                 WHERE (us.setting_value = ? OR us.setting_value LIKE ?)
+                 WHERE us.setting_value IN ($orcidPlaceholders)
                    AND u.first_name = ? AND u.last_name = ?",
-                [$cleanOrcid, '%' . $cleanOrcid . '%', $firstName, $lastName]
+                array_merge($orcidVariants, [$firstName, $lastName])
             );
             if ($result && !$result->EOF) {
                 $row = $result->GetRowAssoc(false);

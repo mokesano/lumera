@@ -1,0 +1,17 @@
+# --- WIZDAM NLP SINONIM (ID) ---
+# Format: kanonik: sinonim1, sinonim dua kata, ...
+# Kata di kiri dipakai sebagai bentuk baku; semua sinonim di kanan dipetakan ke sana.
+kirim: submit, submisi, submission, unggah, upload, serahkan, ajukan
+naskah: artikel, manuskrip, manuscript, paper, makalah, tulisan, karya tulis
+bayar: biaya, apc, tarif, harga, ongkos, tagihan, invoice, payment
+sandi: password, kata sandi, katasandi, pin
+masuk: login, log in, signin, sign in
+daftar: registrasi, register, signup, sign up, buat akun
+review: telaah, ulas, tinjau, penelaah, penelaahan, reviewer, mitra bestari, peer review
+status: progres, progress, perkembangan, posisi
+loa: letter of acceptance, surat penerimaan, surat keterangan diterima
+sertifikat: certificate, piagam
+lisensi: license, licence, hak cipta, copyright, creative commons
+aplikasi: sistem, platform, situs, website, web, lumera
+feed: rss, atom, langganan
+asisten: chatbot, bot, robot, kamu siapa, anda siapa, siapa kamu, siapa anda, bisa apa, bisa bantu apa, tidak bisa menjawab, tidak bisa menjawabnya

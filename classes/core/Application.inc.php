@@ -450,6 +450,18 @@ class Application extends PKPApplication {
         
         return new OJSPaymentManager($journal);
     }
+
+    /**
+     * [WIZDAM] Plugin yang selalu aktif di root tanpa pengaturan database.
+     * Tambahkan nama folder plugin lain di sini (mis. 'externalFeed').
+     * @see PKPApplication::getSiteActivePlugins()
+     * @return array
+     */
+    public function getSiteActivePlugins(): array {
+        return [
+            'plugins.generic' => ['webFeed'],
+        ];
+    }
     
 }
 ?>

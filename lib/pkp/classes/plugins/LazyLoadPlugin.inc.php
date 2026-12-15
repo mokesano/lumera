@@ -70,7 +70,16 @@ class LazyLoadPlugin extends Plugin {
             return false;
         }
         
-        return (bool) $this->getContextSpecificSetting($this->getSettingMainContext($request), 'enabled');
+        $settingContext = $this->getSettingMainContext($request);
+
+        // [WIZDAM] Di root, plugin site-active selalu dianggap aktif.
+        if ($settingContext !== [] && !array_filter($settingContext)
+            && PKPApplication::getApplication()->isSiteActivePlugin(
+                'plugins.' . $this->getCategory(), basename($this->getPluginPath()))) {
+            return true;
+        }
+
+        return (bool) $this->getContextSpecificSetting($settingContext, 'enabled');
     }
 
     /**

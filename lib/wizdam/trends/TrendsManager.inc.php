@@ -138,23 +138,14 @@ class TrendsManager {
             'topArticle'           => array_slice($articlesPayload, 0, 1),
             'secondTierArticles'   => array_slice($articlesPayload, 1, 4),
             'thirdTierArticles'    => array_slice($articlesPayload, 5, 4),
-            // FIX: sisa artikel di luar podium top-9. Hanya relevan/berefek di
-            // halaman trends penuh (limit=null, lihat most_popular.tpl); untuk
-            // widget homepage variabel ini diassign juga tapi diabaikan karena
-            // template widget tidak merendernya.
             'remainingArticles'    => array_slice($articlesPayload, 9),
             'totalPopularArticles' => count($articlesPayload),
             'popularArticlesList'  => $articlesPayload,
-            // [FIX] Date('Y-m-d H:i:s') diambil dari waktu terakhir UsageStatsLoader,
-            // sama seperti ArticleMetricsHandler::metrics() (statsLastUpdated).
             'lastUpdateDate'       => self::_getStatsLastUpdated(),
             'cacheInfo'            => ['enabled' => true, 'hit' => false]
         ]);
 
-        // [WIZDAM] Business rule (backend, bukan Smarty {math}):
-        // Grid "app-reviews-row" hanya tampil jika jurnal punya LEBIH DARI 5
-        // artikel terbit -- pola sama dengan widget Most Downloads,
-        // lihat _shouldShowFeaturedGrid().
+        // [WIZDAM] Business rule (backend, bukan Smarty {math})
         $templateMgr->assign('showMostPopularGrid', self::_shouldShowFeaturedGrid($journal, $issue));
     }
 
@@ -174,15 +165,9 @@ class TrendsManager {
             'topArticle'           => array_slice($articlesPayload, 0, 1),
             'secondTierArticles'   => array_slice($articlesPayload, 1, 4),
             'thirdTierArticles'    => array_slice($articlesPayload, 5, 4),
-            // FIX: sisa artikel di luar podium top-9, dirender di bagian daftar
-            // penuh pada template (lihat most_downloaded.tpl) -- inilah yang
-            // membuat "tanpa batas" benar-benar terlihat di halaman, bukan
-            // cuma diambil dari DB lalu diabaikan begitu saja oleh template.
             'remainingArticles'    => array_slice($articlesPayload, 9),
             'totalPopularArticles' => count($articlesPayload),
             'popularArticlesList'  => $articlesPayload,
-            // [FIX] Sama seperti assignMostPopularPayload() -- ambil dari
-            // last-run UsageStatsLoader, konsisten dengan ArticleMetricsHandler.
             'lastUpdateDate'       => self::_getStatsLastUpdated(),
             'cacheInfo'            => ['enabled' => true, 'hit' => false]
         ]);
@@ -205,13 +190,10 @@ class TrendsManager {
             'secondTierDownloadedArticles' => array_slice($articlesPayload, 1, 4),
             'thirdTierDownloadedArticles'  => array_slice($articlesPayload, 5, 4),
             'totalDownloadedArticles'      => count($articlesPayload),
-            // [FIX] Idem -- widget homepage juga pakai sumber yang sama.
             'lastUpdateDate'               => self::_getStatsLastUpdated(),
         ]);
 
-        // [WIZDAM] Business rule (backend, bukan Smarty {math}):
-        // Grid "app-reviews-row" hanya tampil jika jurnal punya LEBIH DARI 5
-        // artikel terbit -- lihat _shouldShowFeaturedGrid().
+        // [WIZDAM] Business rule (backend, bukan Smarty {math})
         $templateMgr->assign('showMostDownloadsGrid', self::_shouldShowFeaturedGrid($journal, $issue));
     }
 
@@ -291,20 +273,13 @@ class TrendsManager {
         $articlesPayload = self::_getMostCitedArticlesPayload($journal, $request, null);
         $templateMgr->assign('isSiteLevel', !$journal);
 
-        // [CATATAN] most_cited.tpl adalah salinan persis most_popular.tpl / most_downloaded.tpl
-        // (cuma beda judul teks) -- nama variabel Smarty-nya IDENTIK.
         $templateMgr->assign([
             'topArticle'           => array_slice($articlesPayload, 0, 1),
             'secondTierArticles'   => array_slice($articlesPayload, 1, 4),
             'thirdTierArticles'    => array_slice($articlesPayload, 5, 4),
-            // FIX: sisa artikel di luar podium top-9, lihat most_cited.tpl.
             'remainingArticles'    => array_slice($articlesPayload, 9),
             'totalPopularArticles' => count($articlesPayload),
             'popularArticlesList'  => $articlesPayload,
-            // [FIX] Utamakan last-run resmi CitationRefreshTask; kalau task itu belum
-            // pernah tercatat jalan, JANGAN langsung "N/A" -- jatuhkan ke
-            // timestamp cache per-DOI (persis pola $citationTimestamp di
-            // ArticleHandler / $citationData di ArticleMetricsHandler).
             'lastUpdateDate'       => self::_getCitationsLastUpdated($journal, $articlesPayload),
             'cacheInfo'            => ['enabled' => true, 'hit' => false]
         ]);
@@ -313,9 +288,6 @@ class TrendsManager {
     /**
      * [LUMERA] Assign data Most Cited Articles untuk widget homepage
      * (common/featured/mostCitedArticles.tpl, di-include dari index/journal.tpl).
-     *
-     * FIX: SENGAJA tetap memakai limit 10 (journal-level) / 4 (site-level) --
-     * widget homepage TIDAK BOLEH ikut jadi tanpa batas.
      *
      * @param TemplateManager $templateMgr
      * @param Journal|null $journal
@@ -331,14 +303,10 @@ class TrendsManager {
             'secondTierCitedArticles' => array_slice($articlesPayload, 1, 4),
             'thirdTierCitedArticles'  => array_slice($articlesPayload, 5, 4),
             'totalCitedArticles'      => count($articlesPayload),
-            // [FIX] Idem -- widget homepage juga pakai sumber + fallback yang sama.
             'lastUpdateDate'          => self::_getCitationsLastUpdated($journal, $articlesPayload),
         ]);
 
-        // [WIZDAM] Business rule (backend, bukan Smarty {math}):
-        // Grid "app-reviews-row" hanya tampil jika jurnal punya LEBIH DARI 5
-        // artikel terbit -- pola sama dengan widget Most Downloads/Most Popular,
-        // lihat _shouldShowFeaturedGrid().
+        // [WIZDAM] Business rule (backend, bukan Smarty {math})
         $templateMgr->assign('showMostCitedGrid', self::_shouldShowFeaturedGrid($journal, $issue));
     }
 
@@ -498,11 +466,24 @@ class TrendsManager {
 
             $filePath = $journalFilesPath . '/' . $fileName;
             if (file_exists($filePath)) {
+                // [LUMERA PERF] Dimensi asli gambar untuk atribut width/height
+                // di template: browser bisa menyiapkan ruang (aspect ratio)
+                // sebelum gambar selesai diunduh. Ukuran tampil tetap diatur CSS
+                // (.c-card__image img { width:100%; height:auto }).
+                $width = null;
+                $height = null;
+                $imageSize = @getimagesize($filePath);
+                if (is_array($imageSize) && !empty($imageSize[0]) && !empty($imageSize[1])) {
+                    $width = (int) $imageSize[0];
+                    $height = (int) $imageSize[1];
+                }
                 return [
                     'file_exists' => true,
                     'file_url'    => $request->getBaseUrl() . '/' . $filePath,
                     'file_path'   => $filePath,
-                    'locale'      => $locale
+                    'locale'      => $locale,
+                    'width'       => $width,
+                    'height'      => $height
                 ];
             }
         }
@@ -531,8 +512,8 @@ class TrendsManager {
         /** @var PublishedArticleDAO $publishedArticleDao */
         $publishedArticleDao = DAORegistry::getDAO('PublishedArticleDAO');
         if ($publishedArticleDao) {
-            $publishedArticle = $publishedArticleDao->getPublishedArticleByArticleId($article->getId());
-            if ($publishedArticle && method_exists($publishedArticle, 'getAccessStatus') && $publishedArticle->getAccessStatus() == 1) {
+            $accessStatus = $publishedArticleDao->getAccessStatusByArticleId((int) $article->getId());
+            if ($accessStatus !== null && $accessStatus == 1) {
                 return true;
             }
         }

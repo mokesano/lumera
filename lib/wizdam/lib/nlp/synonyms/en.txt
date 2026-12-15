@@ -1,0 +1,15 @@
+# --- WIZDAM NLP SYNONYMS (EN) ---
+# Format: canonical: synonym1, two word synonym, ...
+submit: submission, send, upload, deliver
+manuscript: article, paper, draft
+fee: fees, apc, charge, charges, cost, price, payment, pay, invoice
+password: passcode, passwd, pwd
+login: log in, sign in, signin, logon
+register: registration, sign up, signup, create account
+review: reviewer, peer review, referee
+loa: letter of acceptance, acceptance letter
+certificate: certification
+license: licence, licensing, copyright, creative commons
+app: application, system, platform, website, site, lumera
+feed: rss, atom, subscribe
+assistant: chatbot, bot, what can you do, who are you, what can i ask, can you answer, can't you answer, cannot answer, what do you know

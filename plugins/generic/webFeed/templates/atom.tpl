@@ -2,9 +2,9 @@
 {**
  * plugins/generic/webFeed/templates/atom.tpl
  *
- * Copyright (c) 2013-2019 Simon Fraser University
- * Copyright (c) 2003-2019 John Willinsky
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+ * Copyright (c) 2017-2026 Sangia Publishing House
+ * Copyright (c) 2017-2026 Rochmady and Team Lumera
+ * Distributed under the GNU GPL v3.
  *
  * Atom feed template
  *
@@ -43,7 +43,7 @@
 	{* <category/> *}
 	{* <contributor/> *}
 
-	<generator uri="http://pkp.sfu.ca/ojs/" version="{$ojsVersion|escape}">Open Journal Systems</generator>
+	<generator uri="https://github.com/mokesano/lumera" version="{$ojsVersion|escape}">Lumera Editorial Workflow</generator>
 	{if $journal->getLocalizedDescription()}
 		{assign var="description" value=$journal->getLocalizedDescription()}
 	{elseif $journal->getLocalizedSetting('searchDescription')}

@@ -213,5 +213,131 @@ class WebFeedGatewayPlugin extends GatewayPlugin {
         return true;
     }
 
+    /**
+     * [WIZDAM] Jumlah item feed level situs (root).
+     */
+    public const SITE_FEED_ITEMS = 27;
+
+    /**
+     * [WIZDAM] Feed level situs (root /feed/rss|rss2|atom): artikel terbit
+     * terbaru dari semua jurnal aktif, urut tanggal terbit. Tidak
+     * bergantung pada status aktif plugin di jurnal (keputusan desain).
+     * Feed jurnal (fetch()) tidak terpengaruh.
+     * @param string $type rss|rss2|atom
+     * @param PKPRequest|null $request
+     * @return bool
+     */
+    public function fetchSite(string $type, $request = null): bool {
+        if (!$request) {
+            $request = Application::get()->getRequest();
+        }
+        AppLocale::requireComponents([LOCALE_COMPONENT_APPLICATION_COMMON]);
+
+        $typeMap = [
+            'rss' => 'siteRss.tpl',
+            'rss2' => 'siteRss2.tpl',
+            'atom' => 'siteAtom.tpl'
+        ];
+        $mimeTypeMap = [
+            'rss' => 'application/rdf+xml',
+            'rss2' => 'application/rss+xml',
+            'atom' => 'application/atom+xml'
+        ];
+        if (!isset($typeMap[$type])) {
+            return false;
+        }
+
+        $router = $request->getRouter();
+        $site = $request->getSite();
+        if (!$router instanceof PKPPageRouter || !$site) {
+            return false;
+        }
+
+        // Jurnal aktif (dipetakan per ID)
+        /** @var JournalDAO $journalDao */
+        $journalDao = DAORegistry::getDAO('JournalDAO');
+        $journals = [];
+        $journalIterator = $journalDao->getJournals(true);
+        while ($journal = $journalIterator->next()) {
+            $journals[(int) $journal->getId()] = $journal;
+        }
+
+        // 27 artikel terbaru lintas jurnal: 1 query ID + 1 batch load
+        /** @var PublishedArticleDAO $publishedArticleDao */
+        $publishedArticleDao = DAORegistry::getDAO('PublishedArticleDAO');
+        $articleIds = $publishedArticleDao->getRecentPublishedArticleIdsAcrossJournals(self::SITE_FEED_ITEMS);
+        $articlesById = $publishedArticleDao->getPublishedArticlesByArticleIds($articleIds);
+
+        /** @var IssueDAO $issueDao */
+        $issueDao = DAORegistry::getDAO('IssueDAO');
+        $issues = [];
+        $items = [];
+        $latestDate = '';
+
+        foreach ($articleIds as $articleId) {
+            $article = $articlesById[$articleId] ?? null;
+            if (!$article) continue;
+            $journal = $journals[(int) $article->getJournalId()] ?? null;
+            if (!$journal) continue;
+
+            $issueId = (int) $article->getIssueId();
+            if (!array_key_exists($issueId, $issues)) {
+                $issues[$issueId] = $issueDao->getIssueById($issueId, (int) $journal->getId(), true);
+            }
+            $issue = $issues[$issueId];
+
+            $accessStatus = (int) $article->getAccessStatus();
+            $isOpen = $article->isCCLicense() && (
+                $accessStatus === ARTICLE_ACCESS_OPEN
+                || ($accessStatus === ARTICLE_ACCESS_ISSUE_DEFAULT && $issue && (int) $issue->getAccessStatus() === ISSUE_ACCESS_OPEN)
+            );
+
+            $issn = $journal->getSetting('printIssn') ?: $journal->getSetting('onlineIssn');
+
+            $items[] = [
+                'article' => $article,
+                'journal' => $journal,
+                'issue' => $issue,
+                'url' => $router->url($request, $journal->getPath(), 'article', 'view', (string) $article->getBestArticleId($journal)),
+                'isOpen' => $isOpen,
+                'issn' => $issn ? (string) $issn : '',
+            ];
+
+            foreach ([(string) $article->getLastModified(), (string) $article->getDatePublished()] as $date) {
+                if ($date !== '' && $date > $latestDate) $latestDate = $date;
+            }
+        }
+
+        $siteDescription = trim(strip_tags((string) $site->getLocalizedIntro()));
+        if ($siteDescription === '') {
+            $siteDescription = trim(strip_tags((string) $site->getLocalizedAbout()));
+        }
+
+        /** @var VersionDAO $versionDao */
+        $versionDao = DAORegistry::getDAO('VersionDAO');
+        $version = $versionDao->getCurrentVersion();
+
+        $templateMgr = TemplateManager::getManager($request);
+        $templateMgr->assign('ojsVersion', $version ? $version->getVersionString() : 'Unknown');
+        $templateMgr->assign('feedItems', $items);
+        $templateMgr->assign('siteTitle', (string) $site->getLocalizedTitle());
+        $templateMgr->assign('siteUrl', $router->url($request, 'index'));
+        $templateMgr->assign('siteDescription', $siteDescription);
+        $templateMgr->assign('siteLocale', (string) $site->getPrimaryLocale());
+        $templateMgr->assign('siteContactName', (string) $site->getLocalizedContactName());
+        $templateMgr->assign('siteContactEmail', (string) $site->getLocalizedContactEmail());
+        $templateMgr->assign('feedSelfUrl', $router->url($request, 'index', 'feed', $type));
+        $templateMgr->assign('feedUpdated', $latestDate !== '' ? $latestDate : date('Y-m-d H:i:s'));
+
+        header('Content-Type: ' . $mimeTypeMap[$type] . '; charset=utf-8');
+
+        $templateMgr->display(
+            $this->getTemplatePath() . $typeMap[$type],
+            $mimeTypeMap[$type]
+        );
+
+        return true;
+    }
+
 }
 ?>

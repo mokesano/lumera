@@ -50,7 +50,7 @@ class ExternalFeedPlugin extends GenericPlugin {
         if ($success) {
             $this->import('ExternalFeedDAO');
             
-            // [LUMERA FIX] Standard DAO registration. The anonymous hook was fundamentally flawed.
+            // Standard DAO registration. The anonymous hook was fundamentally flawed.
             $externalFeedDao = new ExternalFeedDAO($this->getName());
             DAORegistry::registerDAO('ExternalFeedDAO', $externalFeedDao);
 
@@ -250,15 +250,13 @@ class ExternalFeedPlugin extends GenericPlugin {
                     continue;
                 }
 
-                $feed = new SimplePie(); // @deprecated since SimplePie 1.7.0, use "SimplePie\SimplePie" instead
+                $feed = new SimplePie\SimplePie(); // @deprecated since SimplePie 1.7.0, use "SimplePie\SimplePie" instead
                 $feedUrl = (string) $currentFeed->getUrl();
                 $feedParts = parse_url($feedUrl);
                 $feedHost = $feedParts['host'] ?? '';
                 
-                // [LUMERA FIX] Null-safety for $_SERVER variables
-                $currentHost = $_SERVER['HTTP_HOST'] ?? ''; 
-                $cleanFeedHost = str_replace('www.', '', $feedHost);
-                $cleanCurrentHost = str_replace('www.', '', $currentHost);
+                // [LUMERA] Null-safety for $_SERVER variables
+                $currentHost = $_SERVER['HTTP_HOST'] ?? '';
 
                 $curlOptions = [
                     CURLOPT_SSL_VERIFYHOST => 0, 
@@ -269,7 +267,8 @@ class ExternalFeedPlugin extends GenericPlugin {
                     CURLOPT_ENCODING       => '',
                 ];
 
-                if ($feedHost !== '' && stripos($cleanCurrentHost, $cleanFeedHost) !== false) {
+                // [LUMERA] Pencocokan host PERSIS (lihat isSameHost()).
+                if (self::isSameHost($feedHost, $currentHost)) {
                     $serverIP = $_SERVER['SERVER_ADDR'] ?? '127.0.0.1';
                     $curlOptions[CURLOPT_RESOLVE] = [
                         $feedHost . ":443:" . $serverIP,
@@ -284,7 +283,15 @@ class ExternalFeedPlugin extends GenericPlugin {
                 $feed->set_feed_url($feedUrl);
                 $feed->set_cache_location(CacheManager::getFileCachePath());
                 $feed->enable_order_by_date(false);
-                $feed->init();
+                $initOk = $feed->init();
+
+                // [LUMERA] Kegagalan dicatat ke error log.
+                self::logFeedFailure($currentFeed, $feedUrl, $feed, $initOk, 'homepage', isset($curlOptions[CURLOPT_RESOLVE]));
+
+                // [LUMERA] Tampilkan feed HANYA bila pengambilan berhasil.
+                if (!$initOk || $feed->error()) {
+                    continue;
+                }
 
                 if (empty($sectionIdSlug)) {
                     $rawTitle = (string) $currentFeed->getLocalizedTitle(); 
@@ -311,13 +318,6 @@ class ExternalFeedPlugin extends GenericPlugin {
 
             if (!empty($processedFeeds)) {
                 $templateManager = $args[0];
-                // [FIX] SEBELUMNYA: getBaseUrl() . '/' . getStyleSheetFile()
-                // -- kalau custom stylesheet ada, itu path FILESYSTEM
-                // (storage/uploads/journals/{id}/...) ditempel jadi URL,
-                // salah. SEKARANG: kalau custom stylesheet ADA, pakai URL
-                // semantik opaque AssetFileRouter; kalau TIDAK (fallback ke
-                // default plugin), tetap dilayani langsung (default.css
-                // adalah aset statis plugin sungguhan, bukan upload jurnal).
                 $journalForStyle = $request->getJournal();
                 $hasCustomStyleSheet = $journalForStyle && is_array(
                     $this->getSetting((int) $journalForStyle->getId(), 'externalFeedStyleSheet')
@@ -325,10 +325,7 @@ class ExternalFeedPlugin extends GenericPlugin {
                 $styleSheetUrl = $hasCustomStyleSheet
                     ? $request->getBasePath() . '/assets/files/externalFeedStyle/' . $journalForStyle->getId()
                     : $request->getBaseUrl() . '/' . $this->getDefaultStyleSheetFile();
-                $templateManager->addStyleSheet(
-                    'externalFeedHomepageCss',
-                    $styleSheetUrl
-                );
+                $templateManager->addStyleSheet($styleSheetUrl);
                 $templateManager->assign('processedExternalFeeds', $processedFeeds);
                 $templateManager->assign('externalFeedSectionId', $sectionIdSlug);
 
@@ -539,6 +536,66 @@ class ExternalFeedPlugin extends GenericPlugin {
                 $templateMgr->display($this->getTemplatePath() . 'templates/externalFeeds.tpl');
                 return true;
         }
+    }
+
+    /**
+     * [LUMERA] Apakah host feed SAMA PERSIS dengan host situs ini.
+     * Hanya awalan "www." dan nomor port yang diabaikan; huruf besar/kecil
+     * diabaikan. Subdomain atau domain induk TIDAK dianggap sama:
+     *   journals.sangia.org vs www.sangia.org  -> false
+     *   journals.sangia.org vs journals.sangia.org:443 -> true
+     * @param string $feedHost
+     * @param string $currentHost
+     * @return bool
+     */
+    public static function isSameHost(string $feedHost, string $currentHost): bool {
+        $normalize = static function (string $host): string {
+            $host = strtolower(trim($host));
+            $host = preg_replace('/:\d+$/', '', $host);
+            $host = rtrim((string) $host, '.');
+            if (strpos($host, 'www.') === 0) {
+                $host = substr($host, 4);
+            }
+            return $host;
+        };
+        $a = $normalize($feedHost);
+        $b = $normalize($currentHost);
+        return $a !== '' && $b !== '' && $a === $b;
+    }
+
+    /**
+     * [LUMERA] Catat kegagalan pengambilan feed ke error log PHP, berisi
+     * jurnal, ID & URL feed, error SimplePie (memuat kode HTTP bila ada),
+     * dan apakah koneksi dipaksa ke IP server ini.
+     * @param ExternalFeed $externalFeed
+     * @param string $feedUrl
+     * @param SimplePie $simplePie
+     * @param bool $initOk Hasil SimplePie::init()
+     * @param string $context 'homepage' atau 'block'
+     * @param bool $pinnedToServer True bila CURLOPT_RESOLVE ke SERVER_ADDR dipakai
+     * @return void
+     */
+    public static function logFeedFailure($externalFeed, string $feedUrl, $simplePie, bool $initOk, string $context, bool $pinnedToServer): void {
+        $error = $simplePie->error();
+        if ($initOk && empty($error)) {
+            return;
+        }
+        $errorText = is_array($error) ? implode('; ', array_filter(array_map('strval', $error))) : (string) $error;
+        if ($errorText === '') {
+            $errorText = 'SimplePie::init() gagal tanpa pesan error';
+        }
+
+        $feedId = (int) $externalFeed->getId();
+        $journalId = (int) $externalFeed->getJournalId();
+        error_log(sprintf(
+            '[Lumera ExternalFeed] Gagal mengambil feed #%d (jurnal %d, %s) %s : %s%s',
+            $feedId,
+            $journalId,
+            $context,
+            $feedUrl,
+            $errorText,
+            $pinnedToServer ? ' [koneksi dipaksa ke SERVER_ADDR ' . ($_SERVER['SERVER_ADDR'] ?? '127.0.0.1') . ']' : ''
+        ));
     }
 
 }

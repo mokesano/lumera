@@ -52,38 +52,80 @@ class AuthorSearchHandler extends SearchHandler {
             $affiliation = trim((string) $request->getUserVar('affiliation'));
             $country = trim((string) $request->getUserVar('country'));
             
-            // 1. Get Author ID
+            // 1. Identitas penulis & pencocokan user
             $authorId = $request->getUserVar('authorId');
-            if (!$authorId && $firstName && $lastName && $authorDao) {
-                $authorId = $authorDao->getAuthorIdByName($firstName, $lastName);
-            }
-
-            // 2. Get Author Basic Data
             $authorData = ['email' => null, 'url' => null, 'orcid' => null];
+            $matchData = [];
+
             if ($authorId && $authorDao) {
+                // ID eksplisit dari URL: perilaku lama dipertahankan.
                 $fetchedData = $authorDao->getAuthorAdditionalData($authorId);
                 if (is_array($fetchedData)) {
                     $authorData = array_merge($authorData, $fetchedData);
                 }
+                if ($userDao) {
+                    $matchData = $userDao->getAuthorUserMatch(
+                        $firstName, $lastName, $authorData['email'] ?? null, $authorData['orcid'] ?? null
+                    ) ?: [];
+                }
+            } elseif ($firstName && $lastName && $authorDao) {
+                $authorRecords = $authorDao->getAuthorRecordsForIdentity(
+                    $journal ? $journal->getId() : null,
+                    $firstName, $middleName, $lastName, $affiliation, $country
+                );
+
+                $chosenRecord = null;
+                if ($userDao) {
+                    foreach ($authorRecords as $record) {
+                        if (empty($record['email']) && empty($record['orcid'])) continue;
+                        $candidate = $userDao->getAuthorUserMatch(
+                            $firstName, $lastName, $record['email'], $record['orcid']
+                        ) ?: [];
+                        if (!empty($candidate['found'])) {
+                            $matchData = $candidate;
+                            $chosenRecord = $record;
+                            break;
+                        }
+                    }
+                }
+                // Tanpa kecocokan user: pakai record dengan bukti terkuat
+                // (urutan dari DAO: ber-ORCID, ber-email, terbaru).
+                if ($chosenRecord === null && !empty($authorRecords)) {
+                    $chosenRecord = $authorRecords[0];
+                }
+
+                if ($chosenRecord !== null) {
+                    $authorId = $chosenRecord['author_id'];
+                    $authorData = [
+                        'email' => $chosenRecord['email'],
+                        'url' => $chosenRecord['url'],
+                        'orcid' => $this->_cleanOrcid($chosenRecord['orcid']),
+                    ];
+                } else {
+                    // Fallback terakhir: perilaku lama.
+                    $authorId = $authorDao->getAuthorIdByName($firstName, $lastName);
+                    if ($authorId) {
+                        $fetchedData = $authorDao->getAuthorAdditionalData($authorId);
+                        if (is_array($fetchedData)) {
+                            $authorData = array_merge($authorData, $fetchedData);
+                        }
+                        if ($userDao) {
+                            $matchData = $userDao->getAuthorUserMatch(
+                                $firstName, $lastName, $authorData['email'] ?? null, $authorData['orcid'] ?? null
+                            ) ?: [];
+                        }
+                    }
+                }
             }
 
-            // 3. User Matching & Profile Data
-            $matchData = [];
-            if ($userDao) {
-                $matchData = $userDao->getAuthorUserMatch(
-                    $firstName,
-                    $lastName,
-                    $authorData['email'] ?? null,
-                    $authorData['orcid'] ?? null
-                ) ?: [];
-            }
+            $matchedUser = $matchData['user'] ?? null;
 
-            // 4. Process Affiliations
+            // 2. Process Affiliations
             $affiliationsArray = !empty($affiliation) 
                 ? array_filter(explode("\n", $affiliation), 'trim') 
                 : [];
 
-            // 5. Assign to Template
+            // 3. Assign to Template
             $templateMgr = TemplateManager::getManager($request);
             
             // [WIZDAM] Micro-payloads
@@ -95,7 +137,8 @@ class AuthorSearchHandler extends SearchHandler {
                 'matchedUserId' => $matchData['userId'] ?? null,
                 'hasProfileImage' => !empty($matchData['hasImage']),
                 'profileImageUrl' => $matchData['imgUrl'] ?? '',
-                'user' => $matchData['user'] ?? new User(),
+                'user' => $matchedUser ?? new User(),
+                'userGender' => ($matchedUser && method_exists($matchedUser, 'getGender')) ? (string) $matchedUser->getGender() : '',
                 'affiliations' => $affiliationsArray
             ]);
 
@@ -109,28 +152,36 @@ class AuthorSearchHandler extends SearchHandler {
             ) : [];
 
             // Inject User Match Data
-            foreach ($publishedArticles as $article) {
-                $authors = $article->getAuthors();
-                foreach ($authors as $author) {
-                    $authorMatchData = $userDao ? $userDao->getAuthorUserMatch(
-                        $author->getFirstName(), 
-                        $author->getLastName(), 
-                        $author->getEmail(), 
-                        $author->getData('orcid')
-                    ) : [];
+            $articleAuthors = [];
+            if (!empty($publishedArticles)) {
+                $articleIds = [];
+                $galleysForViews = [];
+                foreach ($publishedArticles as $article) {
+                    $articleIds[] = (int) $article->getId();
+                    foreach ((array) $article->getGalleys() as $galley) {
+                        $galleysForViews[] = $galley;
+                    }
+                }
 
-                    if (!empty($authorMatchData['found'])) {
-                        $author->setData('id', $authorMatchData['userId'] ?? null);
-                        $author->setData('isVerifiedAuthor', true);
-                        $author->setData('userGender', $authorMatchData['gender'] ?? '');
-                        $author->setData('hasProfileImage', !empty($authorMatchData['hasImage']));
-                        $author->setData('profileImageUrl', $authorMatchData['imgUrl'] ?? '');
-                        $author->setData('userInterests', $authorMatchData['interests'] ?? '');
-                        $author->setData('userSalutation', $authorMatchData['salutation'] ?? '');
-                        $author->setData('userPhone', $authorMatchData['phone'] ?? '');
-                        $author->setData('userFax', $authorMatchData['fax'] ?? '');
-                    } else {
-                        $author->setData('isVerifiedAuthor', false);
+                if ($authorDao) {
+                    $articleAuthors = $authorDao->getAuthorsBySubmissionIds($articleIds);
+                }
+
+                $viewsContextId = $journal ? (int) $journal->getId() : null;
+                $articleViews = $this->_getPrimaryMetricsBatch(ASSOC_TYPE_ARTICLE, $articleIds, $viewsContextId);
+                if ($articleViews !== null) {
+                    foreach ($publishedArticles as $article) {
+                        $article->setCachedViews($articleViews[(int) $article->getId()] ?? 0);
+                    }
+                }
+                $galleyViews = $this->_getPrimaryMetricsBatch(
+                    ASSOC_TYPE_GALLEY,
+                    array_map(fn($g) => (int) $g->getId(), $galleysForViews),
+                    $viewsContextId
+                );
+                if ($galleyViews !== null) {
+                    foreach ($galleysForViews as $galley) {
+                        $galley->setCachedViews($galleyViews[(int) $galley->getId()] ?? 0);
                     }
                 }
             }
@@ -174,15 +225,13 @@ class AuthorSearchHandler extends SearchHandler {
             }
 
             // [WIZDAM] Isi label Tipe Artikel untuk SELURUH artikel penulis
-            // ini sekaligus, TEPAT 2 query total (bukan per-artikel) --
-            // lihat ArticleType::attachDisplayLabels() untuk penjelasan
-            // lengkap.
             import('classes.article.ArticleType');
             ArticleType::attachDisplayLabels($publishedArticles);
 
             // [WIZDAM] Micro-payloads
             $templateMgr->assign([
                 'publishedArticles' => $publishedArticles,
+                'articleAuthors' => $articleAuthors,
                 'issues' => $issues,
                 'issuesUnavailable' => $issuesUnavailable,
                 'sections' => $sections,
@@ -267,6 +316,63 @@ class AuthorSearchHandler extends SearchHandler {
             
             $templateMgr->display('search/authorIndex.tpl');
         }
+    }
+
+    /**
+     * [LUMERA] Bersihkan ORCID dengan aturan yang SAMA seperti
+     * AuthorDAO::getAuthorAdditionalData(): buang prefiks URL dan format
+     * 16 digit polos menjadi 0000-0000-0000-0000.
+     * @param string|null $orcid
+     * @return string|null
+     */
+    private function _cleanOrcid(?string $orcid): ?string {
+        if ($orcid === null || $orcid === '') return null;
+        $s = preg_replace('/(https?:\/\/)?(orcid\.org\/)?/', '', $orcid);
+        if (preg_match('/^\d{16}$/', $s)) {
+            $s = substr($s, 0, 4) . '-' . substr($s, 4, 4) . '-' . substr($s, 8, 4) . '-' . substr($s, 12, 4);
+        }
+        return $s;
+    }
+
+    /**
+     * [LUMERA PERF] Ambil metrik utama (primary metric) untuk banyak assoc_id
+     * sekaligus, dengan semantik SAMA PERSIS seperti
+     * Application::getPrimaryMetricByAssoc() yang dipanggil getViews() per item:
+     * metric type default, filter context jurnal aktif, total per assoc_id.
+     * Bedanya hanya: satu panggilan getMetrics() untuk semua ID (filter
+     * assoc_id berupa array -> IN (...)), dikelompokkan per assoc_id.
+     *
+     * @param int $assocType ASSOC_TYPE_ARTICLE / ASSOC_TYPE_GALLEY
+     * @param array $assocIds
+     * @param int|null $contextId
+     * @return array|null [assocId => int]; null
+     */
+    private function _getPrimaryMetricsBatch(int $assocType, array $assocIds, ?int $contextId): ?array {
+        $assocIds = array_values(array_unique(array_map('intval', $assocIds)));
+        if (empty($assocIds)) return [];
+
+        $filter = [
+            STATISTICS_DIMENSION_ASSOC_TYPE => $assocType,
+            STATISTICS_DIMENSION_ASSOC_ID => $assocIds,
+        ];
+        if ($contextId !== null) {
+            $filter[STATISTICS_DIMENSION_CONTEXT_ID] = $contextId;
+        }
+
+        $application = PKPApplication::getApplication();
+        $rows = $application->getMetrics(null, [STATISTICS_DIMENSION_ASSOC_ID], $filter);
+        if (!is_array($rows)) return null;
+
+        $views = [];
+        foreach ($rows as $row) {
+            if (!isset($row[STATISTICS_DIMENSION_ASSOC_ID])) continue;
+            $id = (int) $row[STATISTICS_DIMENSION_ASSOC_ID];
+            // Sama seperti getPrimaryMetricByAssoc(): baris PERTAMA per assoc_id.
+            if (isset($views[$id])) continue;
+            $metric = $row[STATISTICS_METRIC] ?? 0;
+            $views[$id] = is_numeric($metric) ? (int) $metric : 0;
+        }
+        return $views;
     }
 
 }

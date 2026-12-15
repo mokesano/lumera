@@ -144,14 +144,11 @@ class ExternalFeedBlockPlugin extends BlockPlugin {
                 continue;
             }
 
-            $feed = new SimplePie();
+            $feed = new SimplePie\SimplePie();
             $feedUrl = (string) $currentFeed->getUrl();
             $feedParts = parse_url($feedUrl);
             $feedHost = $feedParts['host'] ?? '';
             $currentHost = $_SERVER['HTTP_HOST'] ?? '';
-
-            $cleanFeedHost = str_replace('www.', '', $feedHost);
-            $cleanCurrentHost = str_replace('www.', '', $currentHost);
 
             $curlOptions = [
                 CURLOPT_SSL_VERIFYHOST => 0,
@@ -162,7 +159,8 @@ class ExternalFeedBlockPlugin extends BlockPlugin {
                 CURLOPT_ENCODING       => '',
             ];
 
-            if ($feedHost !== '' && stripos($cleanCurrentHost, $cleanFeedHost) !== false) {
+            // [LUMERA] Pencocokan host PERSIS, sama dengan halaman homepage.
+            if (ExternalFeedPlugin::isSameHost($feedHost, $currentHost)) {
                 $serverIP = $_SERVER['SERVER_ADDR'] ?? '127.0.0.1';
                 $curlOptions[CURLOPT_RESOLVE] = [
                     $feedHost . ":443:" . $serverIP,
@@ -177,7 +175,15 @@ class ExternalFeedBlockPlugin extends BlockPlugin {
             $feed->set_feed_url($feedUrl);
             $feed->enable_order_by_date(false);
             $feed->set_cache_location(CacheManager::getFileCachePath());
-            $feed->init();
+            $initOk = $feed->init();
+
+            // [LUMERA] Kegagalan dicatat ke error log.
+            ExternalFeedPlugin::logFeedFailure($currentFeed, $feedUrl, $feed, $initOk, 'block', isset($curlOptions[CURLOPT_RESOLVE]));
+
+            // [LUMERA] Tampilkan feed HANYA bila pengambilan berhasil.
+            if (!$initOk || $feed->error()) {
+                continue;
+            }
 
             $recentItems = $currentFeed->getLimitItems() ? (int) $currentFeed->getRecentItems() : 0;
 
@@ -193,10 +199,8 @@ class ExternalFeedBlockPlugin extends BlockPlugin {
             return '';
         }
 
-        $templateMgr->addStyleSheet(
-            'externalFeedBlockCss',
-            $request->getBaseUrl() . '/' . $this->getPluginPath() . '/css/externalFeedBlock.css'
-        );
+        // [LUMERA] StyleSheet() di css/externalFeed.css milik plugin ini.
+        $templateMgr->addStyleSheet($request->getBaseUrl() . '/' . $this->getPluginPath() . '/css/externalFeed.css');
         $templateMgr->assign('externalFeeds', $externalFeeds);
 
         return $templateMgr->fetch(
