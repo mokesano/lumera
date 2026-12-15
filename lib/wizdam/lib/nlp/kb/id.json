@@ -21,7 +21,8 @@
       "/submission",
       "/submit",
       "/author/submit"
-    ]
+    ],
+    "short": "Kirim naskah"
   },
   {
     "title": "Mendaftar akun",
@@ -42,7 +43,8 @@
     "pages": [
       "/register",
       "/user/register"
-    ]
+    ],
+    "short": "Daftar akun"
   },
   {
     "title": "Masuk dan lupa kata sandi",
@@ -64,7 +66,8 @@
     ],
     "pages": [
       "/login"
-    ]
+    ],
+    "short": "Login & kata sandi"
   },
   {
     "title": "Status naskah dan proses review",
@@ -86,9 +89,9 @@
       "kapan keputusan naskah keluar?"
     ],
     "pages": [
-      "/author",
-      "/reviewer"
-    ]
+      "/author"
+    ],
+    "short": "Status naskah"
   },
   {
     "title": "DOI dan Crossref",
@@ -105,7 +108,8 @@
     ],
     "pages": [
       "/article/view"
-    ]
+    ],
+    "short": "DOI & Crossref"
   },
   {
     "title": "Feed RSS artikel terbaru",
@@ -120,7 +124,8 @@
     "link": "/feed/rss2",
     "questions": [
       "bagaimana cara mengikuti artikel terbaru?"
-    ]
+    ],
+    "short": "Feed RSS"
   },
   {
     "title": "ORCID penulis",
@@ -135,7 +140,8 @@
     "pages": [
       "/user/profile",
       "/profile"
-    ]
+    ],
+    "short": "ORCID"
   },
   {
     "title": "Biaya publikasi",
@@ -156,7 +162,8 @@
       "/billing",
       "/payment",
       "/checkout"
-    ]
+    ],
+    "short": "Biaya publikasi"
   },
   {
     "title": "Letter of Acceptance dan sertifikat",
@@ -174,7 +181,8 @@
     ],
     "pages": [
       "/document"
-    ]
+    ],
+    "short": "LoA & sertifikat"
   },
   {
     "title": "Lisensi dan akses terbuka",
@@ -192,7 +200,77 @@
     "questions": [
       "apakah artikel boleh dibagikan ulang?",
       "apa lisensi artikel ini?"
-    ]
+    ],
+    "short": "Lisensi"
+  },
+  {
+    "title": "Menugaskan reviewer dan keputusan editor",
+    "short": "Tugas editor",
+    "keywords": [
+      "editor",
+      "penyunting",
+      "editor bagian",
+      "section editor",
+      "tugaskan reviewer",
+      "menugaskan reviewer",
+      "pilih reviewer",
+      "undang reviewer",
+      "keputusan editor",
+      "assign reviewer"
+    ],
+    "questions": [
+      "bagaimana editor menugaskan reviewer?",
+      "bagaimana membuat keputusan atas naskah?"
+    ],
+    "pages": [
+      "/editor",
+      "/sectionEditor"
+    ],
+    "answer": "Editor dan editor bagian mengelola naskah dari halaman Submissions. Buka naskah, lalu di halaman Review pilih Select Reviewer untuk memilih penelaah dan kirim email permintaan review. Pantau tanggapan dan hasil review di halaman yang sama, kemudian catat keputusan (diterima, revisi, atau ditolak) di bagian Editor Decision; penulis diberi tahu melalui email."
+  },
+  {
+    "title": "Tugas reviewer",
+    "short": "Tugas reviewer",
+    "keywords": [
+      "tugas reviewer",
+      "undangan review",
+      "menerima review",
+      "menolak review",
+      "formulir review",
+      "rekomendasi",
+      "batas waktu review",
+      "penelaah"
+    ],
+    "questions": [
+      "bagaimana cara menelaah naskah?",
+      "di mana saya mengirim hasil review?"
+    ],
+    "pages": [
+      "/reviewer"
+    ],
+    "answer": "Undangan review dikirim melalui email dan tampil di halaman Reviewer. Buka naskah yang ditugaskan, nyatakan bersedia atau tidak, lalu unduh berkas naskah, isi komentar atau formulir review, unggah berkas bila perlu, dan pilih rekomendasi sebelum batas waktu. Hasil review Anda otomatis diterima editor."
+  },
+  {
+    "title": "Pengelolaan jurnal",
+    "short": "Pengelolaan jurnal",
+    "keywords": [
+      "manajer jurnal",
+      "pengelola jurnal",
+      "journal manager",
+      "pengaturan jurnal",
+      "setup jurnal",
+      "kelola pengguna",
+      "peran pengguna",
+      "bagian jurnal"
+    ],
+    "questions": [
+      "bagaimana mengatur jurnal?",
+      "bagaimana menambah pengguna dan peran?"
+    ],
+    "pages": [
+      "/manager"
+    ],
+    "answer": "Manajer jurnal mengatur jurnal dari halaman Management Pages: pengaturan jurnal (Setup lima langkah), pengguna dan perannya, bagian (sections), templat email, serta plugin. Perubahan di halaman ini berlaku untuk seluruh jurnal."
   },
   {
     "title": "Tentang aplikasi ini",
@@ -209,7 +287,8 @@
       "sangia"
     ],
     "answer": "Lumera adalah sistem pengelolaan dan penerbitan jurnal ilmiah yang dipakai di Sangia Journals. Lumera dikembangkan dari Open Journal Systems (OJS) 2 dan menangani seluruh alur terbitan: pendaftaran akun, pengiriman naskah, review, penyuntingan, hingga publikasi artikel. Lumera juga mendukung DOI melalui Crossref, ORCID penulis, dan feed RSS untuk artikel terbaru.",
-    "list_topics": true
+    "list_topics": true,
+    "short": "Tentang aplikasi"
   },
   {
     "title": "Tentang asisten ini",
@@ -230,6 +309,7 @@
       "tanya apa"
     ],
     "answer": "Saya Asisten Lumera. Saya menjawab pertanyaan seputar penggunaan sistem jurnal ini berdasarkan panduan yang tersedia, jadi belum bisa menjawab semua jenis pertanyaan. Jawaban paling tepat didapat jika pertanyaan memuat kata kunci topiknya, misalnya \"cara kirim naskah\" atau \"lupa password\".",
-    "list_topics": true
+    "list_topics": true,
+    "short": "Tentang asisten"
   }
 ]

@@ -208,6 +208,12 @@ class HelpHandler extends Handler {
     /** Masa berlaku konteks percakapan (detik). */
     private const CHAT_CONTEXT_TTL = 900;
 
+    /** Jumlah tombol saran pada sapaan awal. */
+    private const CHIPS_GREETING = 4;
+
+    /** Jumlah tombol saran pada daftar topik (jawaban gagal / "tentang"). */
+    private const CHIPS_TOPICS = 6;
+
     /** Klarifikasi bila skor jawaban kedua >= rasio ini dari skor teratas. */
     private const CLARIFY_RATIO = 0.85;
 
@@ -288,8 +294,10 @@ class HelpHandler extends Handler {
             }
         }
 
-        $titles = array_slice(WizdamKnowledgeBase::getTopicTitles($locale), 0, 4);
-        return ['replies' => [$greeting . $this->_suggestButtons($titles, $this->_getLocalizedMsg('suggest_intro', $locale))], 'log' => ['source' => 'greeting']];
+        $replies = [$greeting];
+        $chips = $this->_suggestButtons(WizdamKnowledgeBase::getTopicChips($locale, self::CHIPS_GREETING), $this->_getLocalizedMsg('suggest_intro', $locale));
+        if ($chips !== '') $replies[] = $chips;
+        return ['replies' => $replies, 'log' => ['source' => 'greeting']];
     }
 
     /**
@@ -326,7 +334,7 @@ class HelpHandler extends Handler {
 
         if ($answer === null) {
             return [
-                'replies' => [$this->_getLocalizedMsg('search_fail', $locale, $query) . $this->_formatTopicList($locale)],
+                'replies' => array_values(array_filter([$this->_getLocalizedMsg('search_fail', $locale, $query), $this->_formatTopicList($locale)])),
                 'log' => ['source' => 'fallback', 'locale' => $locale],
             ];
         }
@@ -369,13 +377,18 @@ class HelpHandler extends Handler {
                 && $second['score'] >= self::CLARIFY_RATIO * $top['score']
                 && empty($top['entry']['meta']) && empty($second['entry']['meta'])) {
                 $titles = [(string) $top['entry']['title'], (string) $second['entry']['title']];
+                $chips = [WizdamKnowledgeBase::chipFor($top['entry']), WizdamKnowledgeBase::chipFor($second['entry'])];
                 return [
-                    'replies' => [$this->_suggestButtons($titles, $this->_getLocalizedMsg('clarify', $rankedLocale))],
+                    'replies' => [$this->_getLocalizedMsg('clarify', $rankedLocale), $this->_suggestButtons($chips, '')],
                     'log' => ['source' => 'clarify', 'match' => implode(' | ', $titles), 'score' => $top['score'], 'locale' => $rankedLocale],
                 ];
             }
+            $replies = [$this->_formatKbOutput($top['entry'], $rankedLocale)];
+            if (!empty($top['entry']['list_topics'])) {
+                $replies[] = $this->_formatTopicList($rankedLocale);
+            }
             return [
-                'replies' => [$this->_formatKbOutput($top['entry'], $rankedLocale)],
+                'replies' => array_values(array_filter($replies)),
                 'log' => ['source' => 'kb', 'match' => (string) $top['entry']['title'], 'score' => $top['score'], 'locale' => $rankedLocale],
             ];
         }
@@ -569,10 +582,9 @@ class HelpHandler extends Handler {
                 </div>";
         }
 
-        $topicsHtml = !empty($entry['list_topics']) ? $this->_formatTopicList($locale) : '';
 
         return "<h4 class='topic-title' style='margin:0 0 5px 0; color:#004e82;'>{$title}</h4>
-                <div class='summary'>{$answer}</div>{$topicsHtml}{$linkHtml}";
+                <div class='summary'>{$answer}</div>{$linkHtml}";
     }
 
     /**
@@ -581,28 +593,34 @@ class HelpHandler extends Handler {
      * @return string
      */
     private function _formatTopicList(string $locale): string {
-        return $this->_suggestButtons(WizdamKnowledgeBase::getTopicTitles($locale), $this->_getLocalizedMsg('topics_intro', $locale));
+        return $this->_suggestButtons(
+            WizdamKnowledgeBase::getTopicChips($locale, self::CHIPS_TOPICS),
+            $this->_getLocalizedMsg('topics_intro', $locale)
+        );
     }
 
     /**
-     * [LUMERA] Tombol saran yang bisa diklik di chatbox (class "chat-suggest",
-     * atribut data-q = teks yang dikirim sebagai pertanyaan).
-     * @param array $titles
-     * @param string $intro
+     * [LUMERA] Tombol saran yang bisa diklik, sebagai gelembung tersendiri
+     * (class "chat-chips"; chatbox menampilkannya tanpa latar gelembung).
+     * Tombol memakai label pendek; data-q = judul entri yang dikirim saat diklik.
+     * @param array $chips daftar ['label' => ..., 'q' => ...]
+     * @param string $intro teks kecil di atas tombol (boleh kosong)
      * @return string
      */
-    private function _suggestButtons(array $titles, string $intro): string {
-        $titles = array_values(array_filter(array_map('strval', $titles), static fn($t) => trim($t) !== ''));
-        if (empty($titles)) {
+    private function _suggestButtons(array $chips, string $intro): string {
+        $buttons = '';
+        foreach ($chips as $chip) {
+            $label = trim((string) ($chip['label'] ?? ''));
+            $q = trim((string) ($chip['q'] ?? $label));
+            if ($label === '' || $q === '') continue;
+            $buttons .= "<button type='button' class='chat-suggest' data-q='" . htmlspecialchars($q, ENT_QUOTES)
+                . "' title='" . htmlspecialchars($q, ENT_QUOTES) . "'>" . htmlspecialchars($label, ENT_QUOTES) . "</button>";
+        }
+        if ($buttons === '') {
             return '';
         }
-        $buttons = '';
-        foreach ($titles as $t) {
-            $safe = htmlspecialchars($t, ENT_QUOTES);
-            $buttons .= "<button type='button' class='chat-suggest' data-q='{$safe}'>{$safe}</button>";
-        }
-        return "<div class='topic-list' style='margin-top:6px;'>" . $intro
-            . "<div class='chat-suggest-list'>{$buttons}</div></div>";
+        $introHtml = ($intro !== '') ? "<div class='chat-chips-intro'>" . htmlspecialchars($intro) . "</div>" : '';
+        return "<div class='chat-chips'>{$introHtml}<div class='chat-suggest-list'>{$buttons}</div></div>";
     }
 
     /**
@@ -649,16 +667,30 @@ class HelpHandler extends Handler {
     }
 
     /**
-     * Map URL to Help Topic ID.
+     * Map URL to Help Topic ID (cadangan bila tidak ada FAQ untuk halaman itu).
+     * [LUMERA] ID topik diperbaiki sesuai isi file Help, dan peran dicocokkan
+     * sebagai segmen path utuh (/ISLE/editor/..., bukan sekadar mengandung "editor").
      * @param string $url
      * @return string|null
      */
     private function _mapUrlToTopic(string $url): ?string {
-        if (strpos($url, '/manager') !== false) return 'journal/topic/000003';
-        if (strpos($url, '/editor') !== false) return 'journal/topic/000002';
-        if (strpos($url, '/author') !== false) return 'journal/topic/000001';
-        if (strpos($url, '/reviewer') !== false) return 'journal/topic/000004';
-        if (strpos($url, '/register') !== false) return 'site/topic/000002';
+        static $map = [
+            'manager' => 'journal/topic/000001',       // Management Pages
+            'editor' => 'editorial/topic/000001',      // Editor's Role
+            'sectionEditor' => 'editorial/topic/000004', // Section Editor's Role
+            'reviewer' => 'editorial/topic/000008',    // Reviewer's Role
+            'author' => 'editorial/topic/000009',      // Author's Role
+            'copyeditor' => 'editorial/topic/000012',  // Copyeditor's Role
+            'layoutEditor' => 'editorial/topic/000013', // Layout Editor's Role
+            'proofreader' => 'editorial/topic/000014', // Proofreader's Role
+            'register' => 'user/topic/000003',         // Register and Profile
+            'admin' => 'site/topic/000000',            // Site Administration
+        ];
+        $segments = array_values(array_filter(explode('/', (string) parse_url($url, PHP_URL_PATH)), 'strlen'));
+        // Peran ada di awal path, setelah path jurnal, atau setelah "user" (/ISLE/user/register).
+        foreach (array_slice($segments, 0, 3) as $segment) {
+            if (isset($map[$segment])) return $map[$segment];
+        }
         return null;
     }
 

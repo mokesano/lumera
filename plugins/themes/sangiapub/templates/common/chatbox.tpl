@@ -141,9 +141,11 @@
         transition: all 0.3s ease;
         min-width: auto;
     }
-    /* [LUMERA] Tombol saran (topik, klarifikasi) */
-    .chat-suggest-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-    .chat-suggest { border: 1px solid #004e82; background: #fff; color: #004e82; border-radius: 14px; padding: 4px 10px; font: inherit; cursor: pointer; text-align: left; }
+    /* [LUMERA] Tombol saran: gelembung tersendiri tanpa latar, tombol ringkas satu baris */
+    .wizdam-message.bot.chips { background: transparent; border: none; box-shadow: none; padding: 0 2px; }
+    .chat-chips-intro { opacity: .75; margin-bottom: 4px; }
+    .chat-suggest-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chat-suggest { border: 1px solid #004e82; background: #fff; color: #004e82; border-radius: 14px; padding: 3px 10px; font: inherit; line-height: 1.4; cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     .chat-suggest:hover, .chat-suggest:focus { background: #004e82; color: #fff; }
 {/literal}
 </style>
@@ -205,6 +207,8 @@ const WizdamChat = (function() {
     function appendBotMessage(html) {
         const div = document.createElement('div');
         div.className = 'wizdam-message bot';
+        // [LUMERA] Pesan yang hanya berisi tombol saran tampil tanpa latar gelembung.
+        if (/^\s*<div class='chat-chips'>/.test(html)) div.classList.add('chips');
         div.innerHTML = html;
         DOM.body.appendChild(div);
         scrollToBottom();

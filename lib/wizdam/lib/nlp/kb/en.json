@@ -19,7 +19,8 @@
       "/submission",
       "/submit",
       "/author/submit"
-    ]
+    ],
+    "short": "Submit manuscript"
   },
   {
     "title": "Registering an account",
@@ -38,7 +39,8 @@
     "pages": [
       "/register",
       "/user/register"
-    ]
+    ],
+    "short": "Register"
   },
   {
     "title": "Logging in and forgotten password",
@@ -58,7 +60,8 @@
     ],
     "pages": [
       "/login"
-    ]
+    ],
+    "short": "Login & password"
   },
   {
     "title": "Submission status and review process",
@@ -79,9 +82,9 @@
       "when will I get a decision?"
     ],
     "pages": [
-      "/author",
-      "/reviewer"
-    ]
+      "/author"
+    ],
+    "short": "Submission status"
   },
   {
     "title": "DOI and Crossref",
@@ -98,7 +101,8 @@
     ],
     "pages": [
       "/article/view"
-    ]
+    ],
+    "short": "DOI & Crossref"
   },
   {
     "title": "RSS feed of new articles",
@@ -113,7 +117,8 @@
     "link": "/feed/rss2",
     "questions": [
       "how can I follow new articles?"
-    ]
+    ],
+    "short": "RSS feed"
   },
   {
     "title": "Author ORCID",
@@ -128,7 +133,8 @@
     "pages": [
       "/user/profile",
       "/profile"
-    ]
+    ],
+    "short": "ORCID"
   },
   {
     "title": "Publication fees",
@@ -150,7 +156,8 @@
       "/billing",
       "/payment",
       "/checkout"
-    ]
+    ],
+    "short": "Publication fees"
   },
   {
     "title": "Letter of Acceptance and certificates",
@@ -167,7 +174,8 @@
     ],
     "pages": [
       "/document"
-    ]
+    ],
+    "short": "LoA & certificates"
   },
   {
     "title": "License and open access",
@@ -183,7 +191,73 @@
     "questions": [
       "can I share this article?",
       "what is the license of this article?"
-    ]
+    ],
+    "short": "License"
+  },
+  {
+    "title": "Assigning reviewers and editor decisions",
+    "short": "Editor tasks",
+    "keywords": [
+      "editor",
+      "section editor",
+      "assign reviewer",
+      "assign a reviewer",
+      "select reviewer",
+      "invite reviewer",
+      "editor decision",
+      "decision"
+    ],
+    "questions": [
+      "how does an editor assign a reviewer?",
+      "how do I record a decision on a manuscript?"
+    ],
+    "pages": [
+      "/editor",
+      "/sectionEditor"
+    ],
+    "answer": "Editors and section editors manage manuscripts from the Submissions page. Open a submission, then on its Review page use Select Reviewer to choose a reviewer and send the review request email. Track responses and completed reviews on the same page, then record the decision (accept, revisions, or decline) under Editor Decision; the author is notified by email."
+  },
+  {
+    "title": "Reviewer tasks",
+    "short": "Reviewer tasks",
+    "keywords": [
+      "reviewer tasks",
+      "review invitation",
+      "accept review",
+      "decline review",
+      "review form",
+      "recommendation",
+      "review due date"
+    ],
+    "questions": [
+      "how do I review a manuscript?",
+      "where do I submit my review?"
+    ],
+    "pages": [
+      "/reviewer"
+    ],
+    "answer": "Review invitations are sent by email and listed on your Reviewer page. Open the assigned submission, say whether you will do the review, then download the manuscript, enter your comments or complete the review form, upload a file if needed, and choose a recommendation before the due date. The editor receives your review automatically."
+  },
+  {
+    "title": "Journal management",
+    "short": "Journal management",
+    "keywords": [
+      "journal manager",
+      "manage journal",
+      "journal setup",
+      "setup",
+      "manage users",
+      "user roles",
+      "journal sections"
+    ],
+    "questions": [
+      "how do I set up the journal?",
+      "how do I add users and roles?"
+    ],
+    "pages": [
+      "/manager"
+    ],
+    "answer": "Journal managers configure the journal from the Management Pages: journal setup (the five-step Setup), users and their roles, sections, email templates, and plugins. Changes made here apply to the whole journal."
   },
   {
     "title": "About this application",
@@ -200,7 +274,8 @@
       "sangia"
     ],
     "answer": "Lumera is the scholarly journal management and publishing system used by Sangia Journals. It is developed from Open Journal Systems (OJS) 2 and covers the whole publishing workflow: account registration, manuscript submission, peer review, editing, and article publication. Lumera also supports DOIs through Crossref, author ORCID iDs, and RSS feeds of new articles.",
-    "list_topics": true
+    "list_topics": true,
+    "short": "About the app"
   },
   {
     "title": "About this assistant",
@@ -218,6 +293,7 @@
       "what can i ask"
     ],
     "answer": "I am the Lumera Assistant. I answer questions about using this journal system based on the available guides, so I can't answer every kind of question yet. You get the best answers when your question includes the topic keywords, for example \"how to submit\" or \"forgot password\".",
-    "list_topics": true
+    "list_topics": true,
+    "short": "About the assistant"
   }
 ]

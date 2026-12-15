@@ -16,6 +16,7 @@ declare(strict_types=1);
  * "meta": true  -> entri tentang aplikasi/asisten; tidak ikut daftar topik.
  * "list_topics": true -> jawaban ditambah daftar topik yang bisa ditanyakan.
  * "questions": ["contoh pertanyaan", ...] -> contoh kalimat pengguna (bobot x2).
+ * "short": "label pendek" -> teks tombol saran di chatbox (default: title).
  * "pages": ["/submission", ...] -> potongan path URL halaman terkait: entri jadi
  *   panduan halaman itu saat chatbox dibuka, dan diprioritaskan saat bertanya.
  *
@@ -178,6 +179,34 @@ class WizdamKnowledgeBase {
             }
         }
         return $titles;
+    }
+
+    /**
+     * Tombol saran: label pendek + teks yang dikirim saat diklik (judul entri).
+     * Entri "meta" tidak ikut.
+     * @param string $locale
+     * @param int $limit 0 = semua
+     * @return array<int, array{label: string, q: string}>
+     */
+    public static function getTopicChips(string $locale, int $limit = 0): array {
+        $chips = [];
+        foreach (self::_load($locale) as $entry) {
+            if (!empty($entry['meta']) || empty($entry['title'])) continue;
+            $chips[] = self::chipFor($entry);
+            if ($limit > 0 && count($chips) >= $limit) break;
+        }
+        return $chips;
+    }
+
+    /**
+     * Tombol saran untuk satu entri.
+     * @param array $entry
+     * @return array{label: string, q: string}
+     */
+    public static function chipFor(array $entry): array {
+        $title = (string) ($entry['title'] ?? '');
+        $short = trim((string) ($entry['short'] ?? ''));
+        return ['label' => $short !== '' ? $short : $title, 'q' => $title];
     }
 
     /**
