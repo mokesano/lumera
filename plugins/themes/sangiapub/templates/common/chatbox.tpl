@@ -31,7 +31,7 @@
     </div>
 
     <div class="wizdam-chat-input">
-        <input type="text" id="wizdam-input" placeholder="Type your message..." autocomplete="off">
+        <input type="text" id="wizdam-input" placeholder="Type your message..." autocomplete="off" maxlength="300">
         <button onclick="WizdamChat.send()">➤</button>
     </div>
 </div>
@@ -141,6 +141,10 @@
         transition: all 0.3s ease;
         min-width: auto;
     }
+    /* [LUMERA] Tombol saran (topik, klarifikasi) */
+    .chat-suggest-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chat-suggest { border: 1px solid #004e82; background: #fff; color: #004e82; border-radius: 14px; padding: 4px 10px; font: inherit; cursor: pointer; text-align: left; }
+    .chat-suggest:hover, .chat-suggest:focus { background: #004e82; color: #fff; }
 {/literal}
 </style>
 
@@ -305,11 +309,25 @@ const WizdamChat = (function() {
             fetchReply(text);
         },
 
+        // [LUMERA] Kirim pertanyaan dari tombol saran.
+        ask: function(text) {
+            text = String(text || '').trim();
+            if (!text) return;
+            appendUserMessage(text.replace(/</g, "&lt;"));
+            fetchReply(text);
+        },
+
         init: function() {
             DOM.input.addEventListener('keypress', function(e) {
                 if (e.key === 'Enter') WizdamChat.send();
             });
             document.body.appendChild(DOM.typingContainer);
+
+            // [LUMERA] Klik tombol saran di pesan bot = kirim teksnya sebagai pertanyaan.
+            DOM.body.addEventListener('click', function(e) {
+                const btn = e.target.closest('.chat-suggest');
+                if (btn) WizdamChat.ask(btn.getAttribute('data-q'));
+            });
 
             // Awal: Tampilkan bounce jika belum pernah dibuka
             showBounce(true); 

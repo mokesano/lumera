@@ -13,6 +13,9 @@ declare(strict_types=1);
  * Semua topik Help (file topic/NNNNNN.xml di setiap folder) diindeks sekali per request.
  * Bobot field: judul topik x3, judul section x2, isi section x1.
  * Halaman /help/search bawaan tidak berubah (tetap HelpTopicDAO::getTopicsByKeyword).
+ * Indeks disimpan di cache file; dibangun ulang hanya bila ada file Help yang berubah.
+ * Pertanyaan berbahasa lain (mis. Indonesia) dijembatani ke bahasa file Help
+ * lewat synonyms/{bahasa}_{bahasaHelp}.txt.
  */
 
 import('lib.wizdam.lib.nlp.WizdamNLP');
@@ -35,19 +38,31 @@ class WizdamHelpSearch {
      * @param object $topicDao HelpTopicDAO
      * @return object|null HelpTopic
      */
-    public static function findBestTopic(string $query, $topicDao) {
+    public static function findBestTopic(string $query, $topicDao, string $queryLocale = '') {
         $index = self::_getIndex($topicDao);
         if (empty($index['docs'])) {
             return null;
         }
-        $terms = array_values(array_unique(WizdamNLP::analyze($query, $index['lang'], $index['vocab'], false)));
+
+        // Pertanyaan dalam bahasa lain diterjemahkan dulu lewat kamus jembatan;
+        // kata yang sudah berbahasa Help (mis. "reviewer") tetap dipakai langsung.
+        $text = $query;
+        $queryLang = strtolower(substr($queryLocale, 0, 2));
+        if ($queryLang !== '' && $queryLang !== $index['lang']) {
+            $text .= ' ' . WizdamNLP::bridgeText($query, $queryLang, $index['lang']);
+        }
+
+        $terms = array_values(array_unique(WizdamNLP::analyze($text, $index['lang'], $index['vocab'], false)));
+        // Hanya term yang ada di kosakata Help yang dihitung untuk cakupan.
+        $terms = array_values(array_filter($terms, static fn($t) => isset($index['vocab'][$t])));
         if (empty($terms)) {
             return null;
         }
         foreach (WizdamNLP::bm25($terms, $index['docs']) as $id => $score) {
             $matched = count(array_intersect($terms, array_keys($index['docs'][$id])));
             if ($score >= self::MIN_SCORE && $matched / count($terms) >= self::MIN_COVERAGE) {
-                return $index['topics'][$id];
+                $topic = $topicDao->getTopic((string) $id);
+                return $topic ?: null;
             }
             break;
         }
@@ -84,30 +99,41 @@ class WizdamHelpSearch {
             return self::$_index;
         }
         $lang = self::getHelpLang();
-        $docs = [];
-        $topics = [];
-        $vocab = [];
-
         $help = PKPHelp::getHelp();
-        foreach ($help->getSearchPaths() as $searchPath => $mappingFile) {
-            foreach (self::_topicFiles((string) $searchPath) as $file) {
-                $topic = $topicDao->getTopic($mappingFile->getTopicIdForFilename($file));
-                if (!$topic) continue;
 
-                $tf = [];
-                WizdamNLP::addTerms($tf, WizdamNLP::analyze((string) $topic->getTitle(), $lang), 3.0);
-                foreach ((array) $topic->getSections() as $section) {
-                    WizdamNLP::addTerms($tf, WizdamNLP::analyze((string) $section->getTitle(), $lang), 2.0);
-                    WizdamNLP::addTerms($tf, WizdamNLP::analyze(self::plainText((string) $section->getContent()), $lang), 1.0);
-                }
-                $id = (string) $topic->getId();
-                $docs[$id] = $tf;
-                $topics[$id] = $topic;
-                foreach ($tf as $term => $unused) $vocab[$term] = true;
-            }
+        $sources = [];
+        foreach ($help->getSearchPaths() as $searchPath => $mappingFile) {
+            $sources[(string) $searchPath] = [$mappingFile, self::_topicFiles((string) $searchPath)];
+        }
+        $allFiles = [];
+        foreach ($sources as [$unused, $files]) {
+            $allFiles = array_merge($allFiles, $files);
         }
 
-        return self::$_index = ['lang' => $lang, 'docs' => $docs, 'topics' => $topics, 'vocab' => $vocab];
+        return self::$_index = WizdamNLP::cached(
+            'help-' . PKPHelp::getLocale(),
+            WizdamNLP::signature(array_merge($allFiles, [__FILE__])),
+            static function () use ($sources, $topicDao, $lang): array {
+                $docs = [];
+                $vocab = [];
+                foreach ($sources as [$mappingFile, $files]) {
+                    foreach ($files as $file) {
+                        $topic = $topicDao->getTopic($mappingFile->getTopicIdForFilename($file));
+                        if (!$topic) continue;
+
+                        $tf = [];
+                        WizdamNLP::addTerms($tf, WizdamNLP::analyze((string) $topic->getTitle(), $lang), 3.0);
+                        foreach ((array) $topic->getSections() as $section) {
+                            WizdamNLP::addTerms($tf, WizdamNLP::analyze((string) $section->getTitle(), $lang), 2.0);
+                            WizdamNLP::addTerms($tf, WizdamNLP::analyze(self::plainText((string) $section->getContent()), $lang), 1.0);
+                        }
+                        $docs[(string) $topic->getId()] = $tf;
+                        foreach ($tf as $term => $unused) $vocab[$term] = true;
+                    }
+                }
+                return ['lang' => $lang, 'docs' => $docs, 'vocab' => $vocab];
+            }
+        );
     }
 
     /**

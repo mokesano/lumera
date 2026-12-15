@@ -625,5 +625,113 @@ class WizdamNLP {
         return preg_match('/([^aeiouls])\1$/', $first) ? substr($first, 0, -1) : $first;
     }
 
+    // =====================================================================
+    // [LUMERA] CACHE INDEKS & JEMBATAN BAHASA (ID -> EN)
+    // =====================================================================
+
+    /** @var array<string,array> Jembatan istilah per pasangan bahasa. */
+    private static $_bridgeCache = [];
+
+    /**
+     * Ambil data dari cache file; bangun ulang bila tanda tangan sumber berubah.
+     * Disimpan di folder cache Lumera sebagai cache/wizdam_nlp_{name}.ser.
+     * Gagal menulis cache tidak mengganggu jawaban (data tetap dikembalikan).
+     *
+     * @param string $name nama cache (huruf, angka, -, _)
+     * @param string $signature penanda versi sumber (mis. gabungan mtime file)
+     * @param callable $build fungsi pembangun data jika cache tidak valid
+     * @return array
+     */
+    public static function cached(string $name, string $signature, callable $build): array {
+        $file = self::_cacheDir() . DIRECTORY_SEPARATOR . 'wizdam_nlp_' . preg_replace('/[^A-Za-z0-9_\-]/', '_', $name) . '.ser';
+        if (is_readable($file)) {
+            $stored = @unserialize((string) @file_get_contents($file), ['allowed_classes' => false]);
+            if (is_array($stored) && ($stored['sig'] ?? null) === $signature && is_array($stored['data'] ?? null)) {
+                return $stored['data'];
+            }
+        }
+        $data = $build();
+        $tmp = $file . '.' . getmypid() . '.tmp';
+        if (@file_put_contents($tmp, serialize(['sig' => $signature, 'data' => $data]), LOCK_EX) !== false) {
+            @rename($tmp, $file);
+        }
+        return $data;
+    }
+
+    /**
+     * Tanda tangan sumber: gabungan path + mtime + ukuran berkas.
+     * Berkas pustaka NLP sendiri ikut dihitung agar perubahan aturan
+     * stemming/sinonim/stopword otomatis membatalkan cache.
+     * @param array $files
+     * @return string
+     */
+    public static function signature(array $files): string {
+        $dir = dirname(__FILE__);
+        $files = array_merge($files, [__FILE__], glob($dir . '/synonyms/*.txt') ?: [], glob($dir . '/stopword/*.txt') ?: []);
+        $parts = [];
+        foreach ($files as $f) {
+            $parts[] = $f . ':' . (@filemtime($f) ?: 0) . ':' . (@filesize($f) ?: 0);
+        }
+        sort($parts);
+        return md5(implode('|', $parts));
+    }
+
+    /**
+     * Terjemahkan pertanyaan berbahasa Indonesia menjadi kata kunci bahasa
+     * Inggris lewat kamus synonyms/{from}_{to}.txt (format: istilah: words).
+     * Dipakai agar pertanyaan Indonesia bisa menemukan topik Help berbahasa Inggris.
+     * @param string $text
+     * @param string $from mis. 'id'
+     * @param string $to mis. 'en'
+     * @return string kata-kata bahasa tujuan (dipisah spasi), bisa kosong
+     */
+    public static function bridgeText(string $text, string $from, string $to): string {
+        $key = $from . '_' . $to;
+        if (!isset(self::$_bridgeCache[$key])) {
+            $map = [];
+            $file = dirname(__FILE__) . DIRECTORY_SEPARATOR . 'synonyms' . DIRECTORY_SEPARATOR . $key . '.txt';
+            $content = is_readable($file) ? (string) @file_get_contents($file) : '';
+            foreach (explode("\n", $content) as $line) {
+                $line = trim($line);
+                if ($line === '' || $line[0] === '#' || strpos($line, ':') === false) continue;
+                [$term, $words] = array_map('trim', explode(':', $line, 2));
+                if ($term !== '' && $words !== '') {
+                    $map[mb_strtolower($term)] = $words;
+                }
+            }
+            // Kunci dinormalisasi lewat pipeline bahasa asal (stem/sinonim),
+            // dengan kunci itu sendiri sebagai akar kata yang dikenal.
+            $roots = array_fill_keys(array_keys($map), true);
+            $normalized = [];
+            foreach ($map as $term => $words) {
+                foreach (array_unique(array_merge([$term], self::analyze($term, $from, $roots))) as $k) {
+                    $normalized[$k] = $words;
+                }
+            }
+            self::$_bridgeCache[$key] = ['map' => $normalized, 'roots' => $roots];
+        }
+        $bridge = self::$_bridgeCache[$key];
+
+        $out = [];
+        foreach (self::analyze($text, $from, $bridge['roots']) as $term) {
+            if (isset($bridge['map'][$term])) {
+                $out[] = $bridge['map'][$term];
+            }
+        }
+        return implode(' ', array_unique($out));
+    }
+
+    /**
+     * Folder cache Lumera (fallback: folder temp sistem).
+     * @return string
+     */
+    private static function _cacheDir(): string {
+        if (class_exists('CacheManager') && method_exists('CacheManager', 'getFileCachePath')) {
+            $dir = CacheManager::getFileCachePath();
+            if (is_dir($dir) && is_writable($dir)) return $dir;
+        }
+        return sys_get_temp_dir();
+    }
+
 }
 ?>

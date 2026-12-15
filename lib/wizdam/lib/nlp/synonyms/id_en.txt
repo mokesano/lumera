@@ -1,0 +1,58 @@
+# --- WIZDAM NLP JEMBATAN ISTILAH (ID -> EN) ---
+# Dipakai agar pertanyaan berbahasa Indonesia bisa menemukan topik Help
+# yang berbahasa Inggris. Format: istilah indonesia: kata kunci inggris
+# Istilah di kiri boleh bentuk dasar; imbuhan dikenali otomatis
+# (mis. "penerbitan" -> "terbit").
+naskah: manuscript submission
+kirim: submit submission
+terbit: publish publication
+terbitan: issue
+edisi: issue
+nomor: issue number
+volume: volume
+penyunting: editor
+sunting: edit copyedit
+editor: editor
+review: review reviewer
+keputusan: decision
+revisi: revision
+tolak: decline reject
+terima: accept
+pengguna: user
+peran: role
+akun: account user
+profil: profile
+sandi: password
+masuk: login
+daftar: register registration
+jurnal: journal
+bagian: section
+berkas: file
+koreksi: proofread proofreading
+korektor: proofreader
+tata letak: layout
+galai: galley
+pengumuman: announcement
+statistik: statistics
+laporan: report
+surel: email
+notifikasi: notification
+pengaturan: setup
+manajer: manager
+pengelola: manager
+bayar: payment fee
+status: status
+arsip: archive
+cari: search
+indeks: index
+abstrak: abstract
+penulis: author
+kata kunci: keywords
+lisensi: license
+akses: access
+pelanggan: subscriber subscription
+langganan: subscription
+komentar: comment
+undang: invite invitation
+batas waktu: due date deadline
+pengingat: reminder

@@ -11,7 +11,17 @@
       "kirim artikel",
       "manuscript"
     ],
-    "answer": "Untuk mengirim naskah, masuk (login) ke akun Anda di jurnal tujuan, lalu buka menu pengiriman naskah. Ikuti langkahnya: pilih bagian dan jenis artikel, isi metadata (judul, abstrak, kata kunci, data penulis termasuk ORCID), unggah berkas naskah, lalu konfirmasi. Setelah terkirim, status naskah dapat dipantau dari dasbor penulis."
+    "answer": "Untuk mengirim naskah, masuk (login) ke akun Anda di jurnal tujuan, lalu buka menu pengiriman naskah. Ikuti langkahnya: pilih bagian dan jenis artikel, isi metadata (judul, abstrak, kata kunci, data penulis termasuk ORCID), unggah berkas naskah, lalu konfirmasi. Setelah terkirim, status naskah dapat dipantau dari dasbor penulis.",
+    "questions": [
+      "bagaimana cara mengirim naskah?",
+      "di mana saya mengunggah artikel?",
+      "langkah submit artikel ke jurnal"
+    ],
+    "pages": [
+      "/submission",
+      "/submit",
+      "/author/submit"
+    ]
   },
   {
     "title": "Mendaftar akun",
@@ -24,7 +34,15 @@
       "buat akun",
       "sign up"
     ],
-    "answer": "Buka jurnal yang Anda tuju lalu pilih Daftar. Isi data diri dan pilih peran (pembaca, penulis, atau reviewer). Setelah mendaftar, Anda dapat masuk dan menggunakan fitur sesuai peran tersebut."
+    "answer": "Buka jurnal yang Anda tuju lalu pilih Daftar. Isi data diri dan pilih peran (pembaca, penulis, atau reviewer). Setelah mendaftar, Anda dapat masuk dan menggunakan fitur sesuai peran tersebut.",
+    "questions": [
+      "bagaimana cara membuat akun?",
+      "saya belum punya akun"
+    ],
+    "pages": [
+      "/register",
+      "/user/register"
+    ]
   },
   {
     "title": "Masuk dan lupa kata sandi",
@@ -38,7 +56,15 @@
       "lupa sandi",
       "reset password"
     ],
-    "answer": "Gunakan menu Masuk dengan nama pengguna atau email dan kata sandi Anda. Jika lupa kata sandi, pilih tautan lupa kata sandi di halaman masuk; tautan pengaturan ulang akan dikirim ke email yang terdaftar."
+    "answer": "Gunakan menu Masuk dengan nama pengguna atau email dan kata sandi Anda. Jika lupa kata sandi, pilih tautan lupa kata sandi di halaman masuk; tautan pengaturan ulang akan dikirim ke email yang terdaftar.",
+    "questions": [
+      "saya tidak bisa login",
+      "kata sandi saya hilang",
+      "cara mengganti password"
+    ],
+    "pages": [
+      "/login"
+    ]
   },
   {
     "title": "Status naskah dan proses review",
@@ -53,7 +79,16 @@
       "ditolak",
       "diterima"
     ],
-    "answer": "Status naskah dapat dilihat di dasbor penulis. Naskah melalui tahap penyuntingan awal, review oleh penelaah, lalu keputusan editor (diterima, revisi, atau ditolak). Pemberitahuan setiap keputusan juga dikirim melalui email."
+    "answer": "Status naskah dapat dilihat di dasbor penulis. Naskah melalui tahap penyuntingan awal, review oleh penelaah, lalu keputusan editor (diterima, revisi, atau ditolak). Pemberitahuan setiap keputusan juga dikirim melalui email.",
+    "questions": [
+      "naskah saya sudah sampai mana?",
+      "berapa lama proses review?",
+      "kapan keputusan naskah keluar?"
+    ],
+    "pages": [
+      "/author",
+      "/reviewer"
+    ]
   },
   {
     "title": "DOI dan Crossref",
@@ -63,7 +98,14 @@
       "deposit",
       "metadata doi"
     ],
-    "answer": "Artikel yang terbit diberi DOI dan metadatanya didaftarkan ke Crossref oleh pengelola jurnal. DOI dapat dibuka melalui alamat https://doi.org/ diikuti nomor DOI artikel, dan ditampilkan di halaman artikel."
+    "answer": "Artikel yang terbit diberi DOI dan metadatanya didaftarkan ke Crossref oleh pengelola jurnal. DOI dapat dibuka melalui alamat https://doi.org/ diikuti nomor DOI artikel, dan ditampilkan di halaman artikel.",
+    "questions": [
+      "apakah artikel mendapat doi?",
+      "kapan doi aktif?"
+    ],
+    "pages": [
+      "/article/view"
+    ]
   },
   {
     "title": "Feed RSS artikel terbaru",
@@ -75,7 +117,10 @@
       "berlangganan artikel"
     ],
     "answer": "Artikel terbaru dari semua jurnal tersedia sebagai feed RSS 1.0, RSS 2.0, dan Atom. Setiap jurnal juga punya feed sendiri di alamat /{jurnal}/feed/rss2. Tambahkan alamat feed ke aplikasi pembaca RSS untuk mengikuti terbitan baru.",
-    "link": "/feed/rss2"
+    "link": "/feed/rss2",
+    "questions": [
+      "bagaimana cara mengikuti artikel terbaru?"
+    ]
   },
   {
     "title": "ORCID penulis",
@@ -83,7 +128,14 @@
       "orcid",
       "orcid id"
     ],
-    "answer": "Isikan ORCID iD Anda di profil akun dan pada data penulis saat mengirim naskah. ORCID ditampilkan di halaman artikel dan ikut dikirim dalam metadata Crossref, sehingga karya Anda terhubung dengan profil ORCID."
+    "answer": "Isikan ORCID iD Anda di profil akun dan pada data penulis saat mengirim naskah. ORCID ditampilkan di halaman artikel dan ikut dikirim dalam metadata Crossref, sehingga karya Anda terhubung dengan profil ORCID.",
+    "questions": [
+      "di mana mengisi orcid?"
+    ],
+    "pages": [
+      "/user/profile",
+      "/profile"
+    ]
   },
   {
     "title": "Biaya publikasi",
@@ -95,7 +147,16 @@
       "tagihan",
       "invoice"
     ],
-    "answer": "Ketentuan biaya publikasi berbeda di setiap jurnal dan dijelaskan pada halaman kebijakan jurnal tersebut. Jika jurnal menerapkan biaya, tagihan dan pembayarannya dapat diakses melalui akun Anda."
+    "answer": "Ketentuan biaya publikasi berbeda di setiap jurnal dan dijelaskan pada halaman kebijakan jurnal tersebut. Jika jurnal menerapkan biaya, tagihan dan pembayarannya dapat diakses melalui akun Anda.",
+    "questions": [
+      "berapa biaya publikasi?",
+      "bagaimana cara membayar tagihan?"
+    ],
+    "pages": [
+      "/billing",
+      "/payment",
+      "/checkout"
+    ]
   },
   {
     "title": "Letter of Acceptance dan sertifikat",
@@ -106,7 +167,14 @@
       "sertifikat",
       "certificate"
     ],
-    "answer": "Untuk naskah yang sudah diterima, dokumen seperti Letter of Acceptance (LoA) atau sertifikat dapat diakses dari dasbor penulis jika jurnal menyediakannya."
+    "answer": "Untuk naskah yang sudah diterima, dokumen seperti Letter of Acceptance (LoA) atau sertifikat dapat diakses dari dasbor penulis jika jurnal menyediakannya.",
+    "questions": [
+      "bagaimana mendapatkan loa?",
+      "di mana sertifikat reviewer?"
+    ],
+    "pages": [
+      "/document"
+    ]
   },
   {
     "title": "Lisensi dan akses terbuka",
@@ -120,7 +188,11 @@
       "hak cipta",
       "copyright"
     ],
-    "answer": "Artikel yang terbit secara akses terbuka dapat dibaca dan diunduh gratis. Lisensi setiap artikel (misalnya Creative Commons) tercantum di halaman artikel beserta ketentuan penggunaan ulangnya."
+    "answer": "Artikel yang terbit secara akses terbuka dapat dibaca dan diunduh gratis. Lisensi setiap artikel (misalnya Creative Commons) tercantum di halaman artikel beserta ketentuan penggunaan ulangnya.",
+    "questions": [
+      "apakah artikel boleh dibagikan ulang?",
+      "apa lisensi artikel ini?"
+    ]
   },
   {
     "title": "Tentang aplikasi ini",

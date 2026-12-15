@@ -9,7 +9,17 @@
       "upload manuscript",
       "submit article"
     ],
-    "answer": "To submit a manuscript, log in to your account on the target journal and open the submission menu. Follow the steps: choose the section and article type, fill in the metadata (title, abstract, keywords, author details including ORCID), upload the manuscript file, then confirm. After submitting, you can track its status from the author dashboard."
+    "answer": "To submit a manuscript, log in to your account on the target journal and open the submission menu. Follow the steps: choose the section and article type, fill in the metadata (title, abstract, keywords, author details including ORCID), upload the manuscript file, then confirm. After submitting, you can track its status from the author dashboard.",
+    "questions": [
+      "how do I submit a manuscript?",
+      "where do I upload my article?",
+      "steps to submit a paper"
+    ],
+    "pages": [
+      "/submission",
+      "/submit",
+      "/author/submit"
+    ]
   },
   {
     "title": "Registering an account",
@@ -20,7 +30,15 @@
       "create account",
       "new account"
     ],
-    "answer": "Open the journal you want to work with and choose Register. Fill in your details and select your roles (reader, author, or reviewer). After registering you can log in and use the features of those roles."
+    "answer": "Open the journal you want to work with and choose Register. Fill in your details and select your roles (reader, author, or reviewer). After registering you can log in and use the features of those roles.",
+    "questions": [
+      "how do I create an account?",
+      "I don't have an account yet"
+    ],
+    "pages": [
+      "/register",
+      "/user/register"
+    ]
   },
   {
     "title": "Logging in and forgotten password",
@@ -32,7 +50,15 @@
       "forgot password",
       "reset password"
     ],
-    "answer": "Use the Login menu with your username or email and password. If you forgot your password, use the forgotten password link on the login page; a reset link will be sent to your registered email."
+    "answer": "Use the Login menu with your username or email and password. If you forgot your password, use the forgotten password link on the login page; a reset link will be sent to your registered email.",
+    "questions": [
+      "I can't log in",
+      "I lost my password",
+      "how to change my password"
+    ],
+    "pages": [
+      "/login"
+    ]
   },
   {
     "title": "Submission status and review process",
@@ -46,7 +72,16 @@
       "rejected",
       "accepted"
     ],
-    "answer": "You can see the status of your manuscript in the author dashboard. A manuscript goes through initial editorial screening, peer review, and an editor decision (accept, revise, or decline). Each decision is also sent to you by email."
+    "answer": "You can see the status of your manuscript in the author dashboard. A manuscript goes through initial editorial screening, peer review, and an editor decision (accept, revise, or decline). Each decision is also sent to you by email.",
+    "questions": [
+      "where is my manuscript now?",
+      "how long does review take?",
+      "when will I get a decision?"
+    ],
+    "pages": [
+      "/author",
+      "/reviewer"
+    ]
   },
   {
     "title": "DOI and Crossref",
@@ -56,7 +91,14 @@
       "deposit",
       "doi metadata"
     ],
-    "answer": "Published articles are assigned a DOI and their metadata is registered with Crossref by the journal managers. A DOI resolves at https://doi.org/ followed by the article's DOI, and it is shown on the article page."
+    "answer": "Published articles are assigned a DOI and their metadata is registered with Crossref by the journal managers. A DOI resolves at https://doi.org/ followed by the article's DOI, and it is shown on the article page.",
+    "questions": [
+      "does my article get a doi?",
+      "when is the doi active?"
+    ],
+    "pages": [
+      "/article/view"
+    ]
   },
   {
     "title": "RSS feed of new articles",
@@ -68,7 +110,10 @@
       "subscription feed"
     ],
     "answer": "The latest articles from all journals are available as RSS 1.0, RSS 2.0 and Atom feeds. Each journal also has its own feed at /{journal}/feed/rss2. Add a feed address to your RSS reader to follow new publications.",
-    "link": "/feed/rss2"
+    "link": "/feed/rss2",
+    "questions": [
+      "how can I follow new articles?"
+    ]
   },
   {
     "title": "Author ORCID",
@@ -76,7 +121,14 @@
       "orcid",
       "orcid id"
     ],
-    "answer": "Enter your ORCID iD in your account profile and in the author details when submitting. The ORCID is shown on the article page and included in the Crossref metadata, linking your work to your ORCID record."
+    "answer": "Enter your ORCID iD in your account profile and in the author details when submitting. The ORCID is shown on the article page and included in the Crossref metadata, linking your work to your ORCID record.",
+    "questions": [
+      "where do I enter my orcid?"
+    ],
+    "pages": [
+      "/user/profile",
+      "/profile"
+    ]
   },
   {
     "title": "Publication fees",
@@ -89,7 +141,16 @@
       "invoice",
       "charge"
     ],
-    "answer": "Publication fee policies differ per journal and are described on that journal's policy pages. If a journal charges fees, invoices and payment are available through your account."
+    "answer": "Publication fee policies differ per journal and are described on that journal's policy pages. If a journal charges fees, invoices and payment are available through your account.",
+    "questions": [
+      "how much is the publication fee?",
+      "how do I pay my invoice?"
+    ],
+    "pages": [
+      "/billing",
+      "/payment",
+      "/checkout"
+    ]
   },
   {
     "title": "Letter of Acceptance and certificates",
@@ -99,7 +160,14 @@
       "acceptance letter",
       "certificate"
     ],
-    "answer": "For accepted manuscripts, documents such as a Letter of Acceptance (LoA) or a certificate can be accessed from the author dashboard when the journal provides them."
+    "answer": "For accepted manuscripts, documents such as a Letter of Acceptance (LoA) or a certificate can be accessed from the author dashboard when the journal provides them.",
+    "questions": [
+      "how do I get an loa?",
+      "where is my reviewer certificate?"
+    ],
+    "pages": [
+      "/document"
+    ]
   },
   {
     "title": "License and open access",
@@ -111,7 +179,11 @@
       "open access",
       "copyright"
     ],
-    "answer": "Open access articles can be read and downloaded free of charge. Each article's license (for example Creative Commons) is shown on the article page together with its reuse terms."
+    "answer": "Open access articles can be read and downloaded free of charge. Each article's license (for example Creative Commons) is shown on the article page together with its reuse terms.",
+    "questions": [
+      "can I share this article?",
+      "what is the license of this article?"
+    ]
   },
   {
     "title": "About this application",

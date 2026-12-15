@@ -99,3 +99,4 @@ get
 help
 question
 ask
+new

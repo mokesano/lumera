@@ -30,6 +30,7 @@ import('classes.handler.Handler');
 import('lib.wizdam.lib.nlp.WizdamNLP');
 import('lib.wizdam.lib.nlp.WizdamKnowledgeBase');
 import('lib.wizdam.lib.nlp.WizdamHelpSearch');
+import('lib.wizdam.lib.nlp.WizdamChatLog');
 
 class HelpHandler extends Handler {
     
@@ -201,6 +202,15 @@ class HelpHandler extends Handler {
         $templateMgr->setCacheability(CACHEABILITY_PUBLIC);
     }
 
+    /** Kunci variabel sesi untuk konteks percakapan chatbox. */
+    private const CHAT_CONTEXT_KEY = 'lumeraChatContext';
+
+    /** Masa berlaku konteks percakapan (detik). */
+    private const CHAT_CONTEXT_TTL = 900;
+
+    /** Klarifikasi bila skor jawaban kedua >= rasio ini dari skor teratas. */
+    private const CLARIFY_RATIO = 0.85;
+
     /**
      * Handle Chatbox AJAX Request.
      * @param array $args
@@ -208,77 +218,244 @@ class HelpHandler extends Handler {
      */
     public function chat($args = []): void {
         $request = PKPApplication::getRequest();
+        header('Content-Type: application/json');
         if (!$request->isPost()) {
             http_response_code(403);
             echo json_encode(['error' => 'Method not allowed']);
             exit;
         }
 
-        $query = trim((string) $request->getUserVar('q'));
+        $query = trim(strip_tags((string) $request->getUserVar('q')));
         $context = trim((string) $request->getUserVar('context'));
         $currentLocale = AppLocale::getLocale();
 
-        $reply = $this->_getBotResponse($query, $context, $currentLocale);
+        if ($query === '') {
+            // Pesan pembuka (sapaan + panduan halaman): tidak dicatat, tidak dibatasi.
+            $result = $this->_getOpeningResponse($context, $currentLocale);
+        } elseif (mb_strlen($query) > WizdamChatLog::MAX_QUERY_LENGTH) {
+            $result = $this->_simpleResult('too_long', WizdamNLP::detectLocale($query, $currentLocale), 'limit');
+        } elseif (!WizdamChatLog::allowRequest((string) $request->getRemoteAddr())) {
+            $result = $this->_simpleResult('rate_limited', WizdamNLP::detectLocale($query, $currentLocale), 'rate_limited');
+        } else {
+            $result = $this->_getBotResponse($query, $context, $currentLocale);
+        }
 
-        header('Content-Type: application/json');
-        echo json_encode(['reply' => $reply]);
+        // Request yang ditolak pembatas tidak dicatat, agar log tidak dibanjiri spam.
+        if ($query !== '' && ($result['log']['source'] ?? '') !== 'rate_limited') {
+            $user = $request->getUser();
+            WizdamChatLog::record([
+                'session' => WizdamChatLog::sessionKey(),
+                'user_id' => $user ? (int) $user->getId() : null,
+                'username' => $user ? (string) $user->getUsername() : null,
+                'locale' => $result['log']['locale'] ?? $currentLocale,
+                'page' => (string) parse_url($context, PHP_URL_PATH),
+                'query' => mb_substr($query, 0, WizdamChatLog::MAX_QUERY_LENGTH),
+                'source' => $result['log']['source'] ?? 'fallback',
+                'match' => $result['log']['match'] ?? null,
+                'score' => isset($result['log']['score']) ? round((float) $result['log']['score'], 2) : null,
+                'answered' => in_array($result['log']['source'] ?? '', ['kb', 'help'], true),
+                'followup' => !empty($result['log']['followup']),
+            ]);
+        }
+
+        echo json_encode(['replies' => $result['replies'], 'reply' => implode("\n", $result['replies'])]);
         exit;
     }
 
     /**
-     * Generate Bot Response.
-     * @param string $query
+     * Pesan pembuka: sapaan, lalu panduan halaman sebagai pesan kedua bila ada.
+     * Panduan diambil dari basis pengetahuan (field "pages"), lalu dari peta Help.
      * @param string $contextUrl
      * @param string $locale
-     * @return string
+     * @return array{replies: array, log: array}
      */
-    private function _getBotResponse(string $query, string $contextUrl, string $locale): string {
-        /** @var HelpTopicDAO|DAO $topicDao */
-        $topicDao = DAORegistry::getDAO('HelpTopicDAO');
+    private function _getOpeningResponse(string $contextUrl, string $locale): array {
+        $greeting = $this->_getLocalizedMsg('greeting', $locale);
+        $intro = "<div class='intro-text' style='margin-bottom:5px;'><i>" . $this->_getLocalizedMsg('context_found', $locale) . "</i></div>";
 
-        if (!empty($query)) {
-            // [LUMERA] Bahasa balasan mengikuti pertanyaan. Jika tidak ada kata
-            // penanda bahasa (mis. "sistem pembayaran"), kedua basis pengetahuan
-            // dicoba dan skor tertinggi yang dipakai.
-            $detected = WizdamNLP::detectLocale($query, '');
-            $candidates = ($detected === '')
-                ? ['id_ID', 'en_US']
-                : [$detected, ($detected === 'id_ID') ? 'en_US' : 'id_ID'];
-            if ($detected !== '') {
-                $locale = $detected;
-            }
-
-            // Opsi A: basis pengetahuan Lumera (BM25 + sinonim + stemming + ejaan).
-            $best = null;
-            foreach ($candidates as $candidate) {
-                $match = WizdamKnowledgeBase::findBestMatchScored($query, $candidate);
-                if ($match !== null && ($best === null || $match['score'] > $best['score'])) {
-                    $best = $match + ['locale' => $candidate];
-                    if ($detected !== '') break; // bahasa jelas: hasil pertama cukup
-                }
-            }
-            if ($best !== null) {
-                return $this->_formatKbOutput($best['entry'], $best['locale']);
-            }
-
-            // Opsi B: topik Help bawaan (BM25), ringkasan kalimat paling relevan.
-            $topic = WizdamHelpSearch::findBestTopic($query, $topicDao);
-            if ($topic === null) {
-                return $this->_getLocalizedMsg('search_fail', $locale, $query)
-                    . $this->_formatTopicList($locale);
-            }
-            return $this->_formatHelpOutput($topic, $this->_getLocalizedMsg('search_success', $locale), $locale, $query);
+        $entry = ($contextUrl !== '') ? WizdamKnowledgeBase::findPageEntry($contextUrl, $locale) : null;
+        if ($entry !== null) {
+            return ['replies' => [$greeting, $intro . $this->_formatKbOutput($entry, $locale)], 'log' => ['source' => 'greeting']];
         }
 
         $topicId = $this->_mapUrlToTopic($contextUrl);
         if ($topicId !== null) {
+            /** @var HelpTopicDAO|DAO $topicDao */
+            $topicDao = DAORegistry::getDAO('HelpTopicDAO');
             $topic = $topicDao->getTopic($topicId);
             if ($topic !== false) {
-                return $this->_formatHelpOutput($topic, $this->_getLocalizedMsg('context_found', $locale), $locale);
+                return ['replies' => [$greeting, $this->_formatHelpOutput($topic, $this->_getLocalizedMsg('context_found', $locale), $locale)], 'log' => ['source' => 'greeting']];
             }
         }
 
-        return $this->_getLocalizedMsg('greeting', $locale);
+        $titles = array_slice(WizdamKnowledgeBase::getTopicTitles($locale), 0, 4);
+        return ['replies' => [$greeting . $this->_suggestButtons($titles, $this->_getLocalizedMsg('suggest_intro', $locale))], 'log' => ['source' => 'greeting']];
+    }
+
+    /**
+     * Generate Bot Response untuk pertanyaan pengguna.
+     * Urutan: basis pengetahuan -> topik Help -> konteks percakapan sebelumnya
+     * (untuk pertanyaan lanjutan) -> jawaban "belum menemukan" + tombol topik.
+     * @param string $query
+     * @param string $contextUrl
+     * @param string $locale
+     * @return array{replies: array, log: array}
+     */
+    private function _getBotResponse(string $query, string $contextUrl, string $locale): array {
+        // Bahasa balasan mengikuti pertanyaan. Tanpa kata penanda bahasa,
+        // kedua basis pengetahuan dicoba dan skor tertinggi yang dipakai.
+        $detected = WizdamNLP::detectLocale($query, '');
+        if ($detected !== '') {
+            $locale = $detected;
+        }
+
+        $context = $this->_getChatContext();
+        $isFollowUp = $context !== null && $this->_isFollowUp($query);
+
+        $answer = null;
+        if ($isFollowUp) {
+            // Pertanyaan lanjutan ("lalu bagaimana caranya?"): gabungkan dengan topik sebelumnya.
+            $answer = $this->_answer($query . ' ' . $context['title'], $detected, $contextUrl, $context['locale']);
+            if ($answer !== null) {
+                $answer['log']['followup'] = true;
+            }
+        }
+        if ($answer === null) {
+            $answer = $this->_answer($query, $detected, $contextUrl, $locale);
+        }
+
+        if ($answer === null) {
+            return [
+                'replies' => [$this->_getLocalizedMsg('search_fail', $locale, $query) . $this->_formatTopicList($locale)],
+                'log' => ['source' => 'fallback', 'locale' => $locale],
+            ];
+        }
+
+        if (in_array($answer['log']['source'], ['kb', 'help'], true)) {
+            $this->_setChatContext((string) $answer['log']['match'], (string) $answer['log']['locale']);
+        }
+        return $answer;
+    }
+
+    /**
+     * Cari jawaban: basis pengetahuan dulu (dengan klarifikasi bila dua jawaban
+     * sama kuat), lalu topik Help.
+     * @param string $query
+     * @param string $detected locale terdeteksi ('' = tidak jelas)
+     * @param string $contextUrl
+     * @param string $locale locale balasan
+     * @return array|null {replies, log}
+     */
+    private function _answer(string $query, string $detected, string $contextUrl, string $locale): ?array {
+        $candidates = ($detected === '')
+            ? ['id_ID', 'en_US']
+            : [$detected, ($detected === 'id_ID') ? 'en_US' : 'id_ID'];
+
+        $ranked = [];
+        $rankedLocale = $locale;
+        foreach ($candidates as $candidate) {
+            $list = WizdamKnowledgeBase::rankMatches($query, $candidate, $contextUrl);
+            if (!empty($list) && (empty($ranked) || $list[0]['score'] > $ranked[0]['score'])) {
+                $ranked = $list;
+                $rankedLocale = $candidate;
+                if ($detected !== '') break; // bahasa jelas: hasil pertama cukup
+            }
+        }
+
+        if (!empty($ranked)) {
+            $top = $ranked[0];
+            $second = $ranked[1] ?? null;
+            if ($second !== null
+                && $second['score'] >= self::CLARIFY_RATIO * $top['score']
+                && empty($top['entry']['meta']) && empty($second['entry']['meta'])) {
+                $titles = [(string) $top['entry']['title'], (string) $second['entry']['title']];
+                return [
+                    'replies' => [$this->_suggestButtons($titles, $this->_getLocalizedMsg('clarify', $rankedLocale))],
+                    'log' => ['source' => 'clarify', 'match' => implode(' | ', $titles), 'score' => $top['score'], 'locale' => $rankedLocale],
+                ];
+            }
+            return [
+                'replies' => [$this->_formatKbOutput($top['entry'], $rankedLocale)],
+                'log' => ['source' => 'kb', 'match' => (string) $top['entry']['title'], 'score' => $top['score'], 'locale' => $rankedLocale],
+            ];
+        }
+
+        /** @var HelpTopicDAO|DAO $topicDao */
+        $topicDao = DAORegistry::getDAO('HelpTopicDAO');
+        $topic = WizdamHelpSearch::findBestTopic($query, $topicDao, $locale);
+        if ($topic !== null) {
+            return [
+                'replies' => [$this->_formatHelpOutput($topic, $this->_getLocalizedMsg('search_success', $locale), $locale, $query)],
+                'log' => ['source' => 'help', 'match' => (string) $topic->getTitle(), 'locale' => $locale],
+            ];
+        }
+        return null;
+    }
+
+    /**
+     * Apakah pertanyaan berupa lanjutan dari topik sebelumnya?
+     * Ciri: pendek dan memuat kata penunjuk/penyambung.
+     * @param string $query
+     * @return bool
+     */
+    private function _isFollowUp(string $query): bool {
+        static $markers = ['lalu', 'terus', 'kemudian', 'selanjutnya', 'itu', 'tersebut', 'caranya', 'kalau',
+            'gimana', 'berapa lama', 'bagaimana dengan', 'then', 'it', 'that', 'those', 'how long', 'what about', 'and if'];
+        $tokens = WizdamKnowledgeBase::tokenize($query);
+        if (count($tokens) > 6) {
+            return false;
+        }
+        $lower = ' ' . implode(' ', $tokens) . ' ';
+        foreach ($markers as $m) {
+            if (strpos($lower, ' ' . $m . ' ') !== false) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Konteks percakapan terakhir dari sesi (null bila tidak ada/kedaluwarsa).
+     * @return array|null {title, locale, time}
+     */
+    private function _getChatContext(): ?array {
+        $session = $this->_getSession();
+        $ctx = $session ? $session->getSessionVar(self::CHAT_CONTEXT_KEY) : null;
+        if (!is_array($ctx) || empty($ctx['title']) || (time() - (int) ($ctx['time'] ?? 0)) > self::CHAT_CONTEXT_TTL) {
+            return null;
+        }
+        return $ctx;
+    }
+
+    /**
+     * Simpan topik jawaban terakhir ke sesi.
+     * @param string $title
+     * @param string $locale
+     * @return void
+     */
+    private function _setChatContext(string $title, string $locale): void {
+        $session = $this->_getSession();
+        if ($session && $title !== '') {
+            $session->setSessionVar(self::CHAT_CONTEXT_KEY, ['title' => $title, 'locale' => $locale, 'time' => time()]);
+        }
+    }
+
+    /**
+     * @return Session|null
+     */
+    private function _getSession() {
+        if (!class_exists('SessionManager')) return null;
+        $manager = SessionManager::getManager();
+        return $manager ? $manager->getUserSession() : null;
+    }
+
+    /**
+     * Hasil sederhana berisi satu pesan.
+     * @param string $msgKey
+     * @param string $locale
+     * @param string $source
+     * @return array{replies: array, log: array}
+     */
+    private function _simpleResult(string $msgKey, string $locale, string $source): array {
+        return ['replies' => [$this->_getLocalizedMsg($msgKey, $locale)], 'log' => ['source' => $source, 'locale' => $locale]];
     }
 
     /**
@@ -404,16 +581,28 @@ class HelpHandler extends Handler {
      * @return string
      */
     private function _formatTopicList(string $locale): string {
-        $titles = WizdamKnowledgeBase::getTopicTitles($locale);
+        return $this->_suggestButtons(WizdamKnowledgeBase::getTopicTitles($locale), $this->_getLocalizedMsg('topics_intro', $locale));
+    }
+
+    /**
+     * [LUMERA] Tombol saran yang bisa diklik di chatbox (class "chat-suggest",
+     * atribut data-q = teks yang dikirim sebagai pertanyaan).
+     * @param array $titles
+     * @param string $intro
+     * @return string
+     */
+    private function _suggestButtons(array $titles, string $intro): string {
+        $titles = array_values(array_filter(array_map('strval', $titles), static fn($t) => trim($t) !== ''));
         if (empty($titles)) {
             return '';
         }
-        $items = '';
+        $buttons = '';
         foreach ($titles as $t) {
-            $items .= '<li>' . htmlspecialchars($t) . '</li>';
+            $safe = htmlspecialchars($t, ENT_QUOTES);
+            $buttons .= "<button type='button' class='chat-suggest' data-q='{$safe}'>{$safe}</button>";
         }
-        return "<div class='topic-list' style='margin-top:6px;'>" . $this->_getLocalizedMsg('topics_intro', $locale)
-            . "<ul style='margin:4px 0 0 18px; padding:0;'>{$items}</ul></div>";
+        return "<div class='topic-list' style='margin-top:6px;'>" . $intro
+            . "<div class='chat-suggest-list'>{$buttons}</div></div>";
     }
 
     /**
@@ -432,6 +621,18 @@ class HelpHandler extends Handler {
                     : "Sorry, I couldn't find an answer to that yet. Try asking with more specific keywords.";
             case 'topics_intro':
                 return $isIndo ? 'Saya bisa membantu tentang:' : 'I can help with:';
+            case 'suggest_intro':
+                return $isIndo ? 'Contoh topik:' : 'Try asking about:';
+            case 'clarify':
+                return $isIndo ? 'Maksud Anda yang mana?' : 'Which one do you mean?';
+            case 'too_long':
+                return $isIndo
+                    ? 'Pertanyaan terlalu panjang. Mohon ringkas menjadi maksimal ' . WizdamChatLog::MAX_QUERY_LENGTH . ' karakter.'
+                    : 'Your question is too long. Please shorten it to at most ' . WizdamChatLog::MAX_QUERY_LENGTH . ' characters.';
+            case 'rate_limited':
+                return $isIndo
+                    ? 'Terlalu banyak pertanyaan dalam waktu singkat. Silakan coba lagi sebentar lagi.'
+                    : 'Too many questions in a short time. Please try again in a moment.';
             case 'search_success':
                 return $isIndo ? 'Hasil pencarian teratas:' : 'Top search result:';
             case 'context_found':
