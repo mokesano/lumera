@@ -128,5 +128,5 @@ See the `docs/UPGRADE` document for instructions on migrating from earlier OJS 1
     <img src="https://img.shields.io/github/forks/mokesano/lumera?style=social" alt="GitHub Forks">
   </a>
   <br><br>
-  <copyright>© 2019 Sangia Publishing House. Licensed under GPL v3.0.</copyright>
+  <copyright>© 2017 Sangia Publishing House. Licensed under GPL v3.0.</copyright>
 </p>
