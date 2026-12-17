@@ -269,7 +269,7 @@
             <h3 class="Type-1552298965">{translate key="about.other"}</h3>
             <ul class="Link">
             	{if not ($currentJournal->getSetting('publisherInstitution') == '' && $currentJournal->getLocalizedSetting('publisherNote') == '' && $currentJournal->getLocalizedSetting('contributorNote') == '' && empty($journalSettings.contributors) && $currentJournal->getLocalizedSetting('sponsorNote') == '' && empty($journalSettings.sponsors))}<li class="Link-2407621270"><a href="{url op="journalSponsorship"}">{translate key="about.journalSponsorship"}</a></li>{/if}
-            	{if $currentJournal->getLocalizedSetting('history') != ''}<li class="Link-2407621270"><a href="{url op="history"}">{translate key="about.history"}</a></li>{/if}
+            	{if $currentJournal->getLocalizedSetting('history') != ''}<li class="Link-2407621270"><a href="{url op="journal-history"}">{translate key="about.history"}</a></li>{/if}
             	<li class="Link-2407621270"><a href="{url op="sitemap"}">{translate key="about.siteMap"}</a></li>
             	<li class="Link-2407621270"><a href="{url op="insights"}">{translate key="about.journalInsight"}</a></li>
             	{if $publicStatisticsEnabled}<li class="Link-2407621270"><a href="{url op="statistics"}">{translate key="about.statistics"}</a></li>{/if}
@@ -333,7 +333,7 @@
         <h2>{translate key="about.other"}</h2>
         <ul>
         	{if not ($currentJournal->getSetting('publisherInstitution') == '' && $currentJournal->getLocalizedSetting('publisherNote') == '' && $currentJournal->getLocalizedSetting('contributorNote') == '' && empty($journalSettings.contributors) && $currentJournal->getLocalizedSetting('sponsorNote') == '' && empty($journalSettings.sponsors))}<li><a href="{url op="journalSponsorship"}">{translate key="about.journalSponsorship"}</a></li>{/if}
-        	{if $currentJournal->getLocalizedSetting('history') != ''}<li><a href="{url op="history"}">{translate key="about.history"}</a></li>{/if}
+        	{if $currentJournal->getLocalizedSetting('history') != ''}<li><a href="{url op="journal-history"}">{translate key="about.history"}</a></li>{/if}
         	<li><a href="{url op="sitemap"}">{translate key="about.siteMap"}</a></li>
         	<li><a href="{url op="insights"}">{translate key="about.journalInsight"}</a></li>
         	{if $publicStatisticsEnabled}<li><a href="{url op="statistics"}">{translate key="about.statistics"}</a></li>{/if}

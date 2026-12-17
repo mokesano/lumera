@@ -237,7 +237,7 @@
                                         <li class="c-header-expander__item"><a class="c-header-expander__link" href="{url page="about" op="editorialPolicies" anchor="archiving"}" data-track="click" data-track-label="link" data-test="explore-nav-item">{translate key="about.archiving"}</a></li>
                                         
                                         {if $currentJournal->getLocalizedSetting('history') != ''}
-                                        <li class="c-header-expander__item"><a class="c-header-expander__link" href="{url page="about" op="history"}" data-track="click" data-track-label="link" data-test="explore-nav-item">{if $currentJournal->getSetting('initials')}{translate key="about.history"} of {$currentJournal->getSetting('initials', $currentJournal->getPrimaryLocale())}{else}Journal {translate key="about.history"}{/if}</a></li>
+                                        <li class="c-header-expander__item"><a class="c-header-expander__link" href="{url page="about" op="journal-history"}" data-track="click" data-track-label="link" data-test="explore-nav-item">{if $currentJournal->getSetting('initials')}{translate key="about.history"} of {$currentJournal->getSetting('initials', $currentJournal->getPrimaryLocale())}{else}Journal {translate key="about.history"}{/if}</a></li>
                                         {/if}
                                         
                                         {call_hook name="Templates::Common::Header::Navbar::CurrentJournal"}

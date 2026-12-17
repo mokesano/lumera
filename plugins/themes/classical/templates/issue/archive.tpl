@@ -28,7 +28,7 @@
 <div id="journal-history-link">
 	<span class="icon-container info">
 		This journal was previously published under other titles
-        <a href="{url page="about" op="history" anchor=""}">(view Journal {translate key="about.history"})
+        <a href="{url page="about" op="journal-history"}">(view Journal {translate key="about.history"})
         </a>
     </span>
 </div>

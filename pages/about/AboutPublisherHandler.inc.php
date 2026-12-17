@@ -5,16 +5,14 @@ declare(strict_types=1);
  * @file pages/about/AboutPublisherHandler.inc.php
  *
  * Copyright (c) 2017-2026 Sangia Publishing House
- * Copyright (c) 2017-2026 Rochmady
+ * Copyright (c) 2017-2026 Rochmady and Code Lumera
  * Distributed under the GNU GPL v3.
  *
  * @class AboutPublisherHandler
  * @ingroup pages_about
  *
  * @brief Handler KHUSUS level Publisher/Site -- terpisah total dari
- * AboutJournalHandler (yang berurusan dengan konteks Jurnal). Op di sini
- * TIDAK PERNAH bercabang berdasarkan jurnal, karena secara desain memang
- * hanya relevan di level root/Penerbit. Semua tugas "about" untuk
+ * AboutJournalHandler (yang berurusan dengan konteks Jurnal). Semua tugas "about" untuk
  * konteks site/publisher (index, contact, sitemap, mission, history,
  * leadership, award) ditangani di sini -- AboutJournalHandler tidak lagi
  * punya kode untuk konteks ini sama sekali.
@@ -23,6 +21,61 @@ declare(strict_types=1);
 import('pages.about.AboutHandler');
 
 class AboutPublisherHandler extends AboutHandler {
+
+    /**
+     * [LUMERA] ATURAN TEGAS: halaman Penerbit HANYA berlaku di root.
+     * Op Penerbit yang punya padanan resmi di level Jurnal dialihkan (301)
+     * ke padanan tersebut saat diminta dalam konteks jurnal -- bukan
+     * menampilkan konten Penerbit di dalam jurnal. Key = op yang sudah
+     * dinormalisasi (huruf kecil, tanpa tanda hubung), value = op tujuan
+     * di AboutJournalHandler.
+     */
+    private const JOURNAL_EQUIVALENT_OPS = [
+        'history' => 'journal-history',
+        'contact' => 'contact-editorial-office',
+    ];
+
+    /**
+     * [LUMERA] Titik pusat penegakan aturan "slug Penerbit hanya berlaku
+     * di root". Dipanggil router (PKPRouter::_authorizeInitializeAndCallRequest)
+     * SEBELUM method op dijalankan, untuk SETIAP op yang diarahkan
+     * pages/about/index.php ke handler ini -- termasuk halaman Penerbit
+     * dinamis /about/{slug} yang akan datang, sehingga aturan ini tidak
+     * perlu diulang di tiap method.
+     * @param PKPRequest $request
+     * @param array|null $args
+     */
+    public function initialize($request, $args = null) {
+        parent::initialize($request, $args);
+        $this->_enforceSiteContext($request);
+    }
+
+    /**
+     * [LUMERA] Jika op Penerbit diminta dalam konteks jurnal:
+     * - op yang punya padanan jurnal (history, contact) -> 301 ke padanan
+     *   jurnalnya (journal-history, contact-editorial-office);
+     * - op Penerbit lainnya -> 301 ke URL yang sama di root (site).
+     * Di root, method ini tidak melakukan apa-apa.
+     * @param PKPRequest $request
+     */
+    private function _enforceSiteContext($request): void {
+        if (!$request->getJournal()) return;
+
+        $router = $request->getRouter();
+        if (!($router instanceof PKPPageRouter)) return;
+        $op = (string) $router->getRequestedOp($request);
+        $op = preg_replace('/[^A-Za-z0-9-]/', '', $op);
+        $normalizedOp = strtolower(str_replace('-', '', $op));
+
+        if (isset(self::JOURNAL_EQUIVALENT_OPS[$normalizedOp])) {
+            $targetUrl = $request->url(null, 'about', self::JOURNAL_EQUIVALENT_OPS[$normalizedOp]);
+        } else {
+            $targetUrl = $request->url('index', 'about', $op !== '' ? $op : null);
+        }
+
+        header("Location: $targetUrl", true, 301);
+        exit();
+    }
 
     /**
      * Memuat dependensi antarmuka dan Locale
@@ -148,12 +201,6 @@ class AboutPublisherHandler extends AboutHandler {
      * Helper bersama untuk keempat halaman statis Penerbit di atas --
      * satu template generik (about/publisherPage.tpl), dibedakan lewat
      * $pageTitleKey + $pageContent.
-     * [FIX] Sebelumnya memakai key 'about.mission'/'about.leaderships'/
-     * 'about.awards' yang TIDAK terdaftar di locale mana pun (tampil
-     * ##key## mentah), dan 'about.history' yang SUDAH dipakai untuk History
-     * level Jurnal (lihat AboutJournalHandler::history()) -- menimbulkan judul
-     * halaman yang salah/tertukar. Diganti ke prefix about.publisher, yang
-     * khusus dan sudah didefinisikan di locale.xml (en_US dan id_ID).
      * @param PKPRequest $request
      * @param string $pageTitleKey
      * @param string $settingName

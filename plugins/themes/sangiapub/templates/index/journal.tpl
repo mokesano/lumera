@@ -312,7 +312,7 @@
 								</div>
 
 								{if $currentJournal->getLocalizedSetting('history') != ''}
-									<div id="journal-history-link" class="u-mb-32"><span class="icon-container info">This journal was previously published under other titles <a href="{url page="about" op="history" anchor=""}">(view Journal {translate key="about.history"})</a></span></div>
+									<div id="journal-history-link" class="u-mb-32"><span class="icon-container info">This journal was previously published under other titles <a href="{url page="about" op="journal-history" anchor=""}">(view Journal {translate key="about.history"})</a></span></div>
 								{/if}
 
 								{if $journalDescription}

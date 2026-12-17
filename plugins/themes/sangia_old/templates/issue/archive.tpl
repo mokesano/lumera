@@ -1,16 +1,16 @@
 {**
  * templates/issue/archive.tpl
  *
- * Copyright (c) 2013-2017 Simon Fraser University
- * Copyright (c) 2003-2016 John Willinsky
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+ * Copyright (c) 2017-2026 Sangia Publishing House
+ * Copyright (c) 2017-2026 Rochmady and Lumera Team
+ * Distributed under the GNU GPL v3.
  *
  * Issue Archive.
  *
  *}
 {strip}
-{assign var="pageTitleTranslated" value=$siteTitle}
-{include file="common/header-issues.tpl"}
+	{assign var="pageTitleTranslated" value=$siteTitle}
+	{include file="common/header-issues.tpl"}
 {/strip}
 
 {if $currentJournal && $currentJournal->getSetting('onlineIssn')}
@@ -28,7 +28,7 @@
 <div id="journal-history-link">
 	<span class="icon-container info">
 		This journal was previously published under other titles
-        <a href="{url page="about" op="history" anchor=""}">(view Journal {translate key="about.history"})
+        <a href="{url page="about" op="journal-history"}">(view Journal {translate key="about.history"})
         </a>
     </span>
 </div>

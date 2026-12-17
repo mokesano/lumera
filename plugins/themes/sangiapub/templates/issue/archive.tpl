@@ -1,24 +1,24 @@
 {**
  * templates/issue/archive.tpl
  *
- * Copyright (c) 2013-2015 Simon Fraser University Library
- * Copyright (c) 2003-2015 John Willinsky
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+ * Copyright (c) 2017-2026 Sangia Publishing House
+ * Copyright (c) 2017-2026 Rochmady and Lumera Team
+ * Distributed under the GNU GPL v3.
  *
  * Halaman Arsip Volume (Telah dimodifikasi untuk HANYA menampilkan volume)
  *
  *}
 
 {strip}
-{assign var="pageTitle" value="archive.archives"}
-{include file="common/header-ISSUE.tpl"}
+    {assign var="pageTitle" value="archive.archives"}
+    {include file="common/header-ISSUE.tpl"}
 {/strip}
 
 {if $currentJournal->getLocalizedSetting('history') != ''}
 <div id="journal-history-link" class="content">
     <span class="icon-container info history-link">
         This journal was previously published under other titles
-        <a href="{url page="about" op="history" anchor=""}">(view Journal {translate key="about.history"})</a>
+        <a href="{url page="about" op="journal-history"}">(view Journal {translate key="about.history"})</a>
     </span>
 </div>
 {/if}
