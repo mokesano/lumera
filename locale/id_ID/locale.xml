@@ -4,9 +4,9 @@
 <!--
   * locale/id_ID/locale.xml
   *
-  * Copyright (c) 2013-2019 Simon Fraser University
-  * Copyright (c) 2003-2019 John Willinsky
-  * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+  * Copyright (c) 2024-2026 Sangia Lumera Frontedge
+  * Copyright (c) 2024-2026 Rochmady and Codecanau
+  * Distributed under the GNU GPL v3.
   *
   * Localization strings.
   -->
@@ -782,6 +782,9 @@
 	<message key="about.publisher.mission">Misi Kami</message>
 	<message key="about.publisher.history">Sejarah Kami</message>
 	<message key="about.publisher.leadership">Kepemimpinan</message>
+	<message key="about.publisher.leadership.bio">Profil Kepemimpinan</message>
+	<message key="about.publisher.leadership.backToList">Kembali ke Kepemimpinan</message>
+	<message key="about.publisher.leadership.positions">Jabatan</message>
 	<message key="about.publisher.award">Penghargaan</message>
 	<message key="about.publisher.crossmarkPolicy">Kebijakan Pembaruan Crossmark</message>
 	<message key="about.publisher.noContent">Konten untuk halaman ini belum ditambahkan. Silakan periksa kembali nanti.</message>

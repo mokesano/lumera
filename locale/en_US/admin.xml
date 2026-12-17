@@ -4,9 +4,9 @@
 <!--
   * locale/en_US/admin.xml
   *
-  * Copyright (c) 2013-2019 Simon Fraser University
-  * Copyright (c) 2003-2019 John Willinsky
-  * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+  * Copyright (c) 2024-2026 Sangia Lumera Frontedge
+  * Copyright (c) 2024-2026 Rochmady and Codecanau
+  * Distributed under the GNU GPL v3.
   *
   * Localization strings.
   -->
@@ -165,4 +165,37 @@
 	<message key="admin.copyAccessLogFileTool.error.deletingFile">Error: can't delete file {$tmpFilePath}</message>
 	<message key="admin.copyAccessLogFileTool.warning.fileAlreadyExists">Warning: file {$filePath} already exists inside the usage stats directory.</message>
 	<message key="admin.copyAccessLogFileTool.success">Success: {$filePath} to {$destinationPath}</message>
+
+	<!-- [LUMERA] Publisher Leadership (AdminLeadershipHandler) -->
+	<message key="admin.leadership">Publisher Leadership</message>
+	<message key="admin.leadership.description">Manage the people shown on the publisher Leadership page (/about/leadership). Founder and Board of Directors are locked items: they can be renamed and reordered but not deleted. An item with no members is not shown on the public page.</message>
+	<message key="admin.leadership.groups">Leadership Items</message>
+	<message key="admin.leadership.groupTitle">Item Name</message>
+	<message key="admin.leadership.memberCount">Members</message>
+	<message key="admin.leadership.members">Members</message>
+	<message key="admin.leadership.coreGroup">locked item</message>
+	<message key="admin.leadership.coreGroup.description">This is a locked item. You can rename it, but it cannot be deleted.</message>
+	<message key="admin.leadership.coreGroupLocked">Founder and Board of Directors are locked items and cannot be deleted.</message>
+	<message key="admin.leadership.hiddenWhenEmpty">hidden while empty</message>
+	<message key="admin.leadership.viewPage">View Leadership page</message>
+	<message key="admin.leadership.groups.create">Create Item</message>
+	<message key="admin.leadership.groups.edit">Edit Item</message>
+	<message key="admin.leadership.groups.none">No leadership items have been created.</message>
+	<message key="admin.leadership.groups.confirmDelete">Delete this item and remove all of its members?</message>
+	<message key="admin.leadership.titleRequired">A name is required.</message>
+	<message key="admin.leadership.positions">Positions</message>
+	<message key="admin.leadership.positions.description">Write the position titles (e.g. Founder, Co-Founder, CEO, Chief Corporate Officer) that can be assigned to people on the Leadership page. A person can hold more than one position; positions are shown in the order listed here.</message>
+	<message key="admin.leadership.positionTitle">Position Title</message>
+	<message key="admin.leadership.holderCount">Holders</message>
+	<message key="admin.leadership.positions.create">Create Position</message>
+	<message key="admin.leadership.positions.edit">Edit Position</message>
+	<message key="admin.leadership.positions.none">No positions have been created.</message>
+	<message key="admin.leadership.positions.confirmDelete">Delete this position? It will be removed from everyone who holds it.</message>
+	<message key="admin.leadership.positions.manage">Manage Positions</message>
+	<message key="admin.leadership.setPositions">Positions</message>
+	<message key="admin.leadership.setPositions.description">Tick every position this person holds.</message>
+	<message key="admin.leadership.members.add">Add Member</message>
+	<message key="admin.leadership.members.none">No members have been added to this item.</message>
+	<message key="admin.leadership.members.noUsers">No users found.</message>
+	<message key="admin.leadership.members.confirmDelete">Remove this person from the item?</message>
 </locale>

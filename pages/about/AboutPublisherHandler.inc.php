@@ -160,14 +160,79 @@ class AboutPublisherHandler extends AboutHandler {
     }
 
     /**
-     * Menampilkan halaman statis Penerbit (Kepemimpinan).
-     * Rute: /about/leadership
+     * Menampilkan halaman Kepemimpinan Penerbit.
+     * Rute: /about/leadership            -> daftar item (Founder, Board of
+     *                                       Directors, dst.) beserta orangnya
+     *       /about/leadership/{userId}   -> profil (bio) satu orang
+     *
+     * Teks lama 'publisherLeaderships' (Admin > About Publisher Settings)
+     * tetap dipakai sebagai paragraf pembuka. Data orang dan jabatan
+     * dikelola di Admin > Publisher Leadership (AdminLeadershipHandler),
+     * lihat PublisherLeadershipService.
      * @param array $args
      * @param PKPRequest $request
      */
     public function leadership($args, $request = null) {
         if (!$request) $request = Application::get()->getRequest();
-        $this->_renderPublisherPage($request, 'about.publisher.leadership', 'publisherLeaderships');
+        $this->validate();
+        $this->setupTemplate(true);
+
+        import('lib.wizdam.classes.services.PublisherLeadershipService');
+        $service = new PublisherLeadershipService();
+        $templateMgr = TemplateManager::getManager($request);
+
+        // /about/leadership/{userId} -> profil satu orang.
+        $userId = isset($args[0]) ? (int) $args[0] : 0;
+        if ($userId > 0) {
+            $this->_leadershipBio($request, $service, $userId);
+            return;
+        }
+
+        import('lib.wizdam.classes.services.PublisherProfileService');
+        $templateMgr->assign([
+            'publisher'   => (new PublisherProfileService())->getProfile(),
+            'pageContent' => $request->getSite()->getLocalizedSetting('publisherLeaderships'),
+            'sections'    => $service->getDisplayData(),
+        ]);
+        $templateMgr->display('about/leadership.tpl');
+    }
+
+    /**
+     * Profil satu orang Leadership. Hanya user yang tercantum (dan tampil)
+     * di salah satu item Leadership yang boleh dibuka; selain itu kembali
+     * ke daftar Leadership.
+     * @param PKPRequest $request
+     * @param PublisherLeadershipService $service
+     * @param int $userId
+     */
+    private function _leadershipBio($request, $service, int $userId): void {
+        if (!$service->isLeadershipMember($userId, true)) {
+            $request->redirect(null, 'about', 'leadership');
+        }
+
+        /** @var UserDAO $userDao */
+        $userDao = DAORegistry::getDAO('UserDAO');
+        $user = $userDao->getById($userId);
+        if (!$user) {
+            $request->redirect(null, 'about', 'leadership');
+        }
+
+        $country = null;
+        if ($user->getCountry() != '') {
+            /** @var CountryDAO $countryDao */
+            $countryDao = DAORegistry::getDAO('CountryDAO');
+            $country = $countryDao->getCountry($user->getCountry());
+        }
+
+        $positionsByUser = $service->getPositionTitlesByUser();
+        $templateMgr = TemplateManager::getManager($request);
+        $templateMgr->append('pageHierarchy', [$request->url(null, 'about', 'leadership'), 'about.publisher.leadership']);
+        $templateMgr->assign([
+            'user'      => $user,
+            'country'   => $country,
+            'positions' => $positionsByUser[$userId] ?? [],
+        ]);
+        $templateMgr->display('about/leadershipBio.tpl');
     }
 
     /**

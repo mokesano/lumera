@@ -4,9 +4,9 @@
 <!--
   * locale/id_ID/admin.xml
   *
-  * Copyright (c) 2013-2019 Simon Fraser University
-  * Copyright (c) 2003-2019 John Willinsky
-  * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+  * Copyright (c) 2024-2026 Sangia Lumera Frontedge
+  * Copyright (c) 2024-2026 Rochmady and Codecanau
+  * Distributed under the GNU GPL v3.
   *
   * Localization strings.
   -->
@@ -119,4 +119,37 @@
 	<message key="admin.mergeUsers.allUsers">Semua Pengguna</message>
 	<message key="admin.mergeUsers.confirm">Apakah Anda menginginkan untuk menggabungkan akun yang diseleksi {$oldAccountCount} akun kedalam akun dengan nama "{$newUsername}"? akun {$oldAccountCount} tidak akan ditampilkan lagi.</message>
 	<message key="admin.mergeUsers.noneEnrolled">Tidak ada pengguna yang terdaftar.</message>
+
+	<!-- [LUMERA] Publisher Leadership (AdminLeadershipHandler) -->
+	<message key="admin.leadership">Kepemimpinan Penerbit</message>
+	<message key="admin.leadership.description">Kelola orang yang ditampilkan di halaman Kepemimpinan penerbit (/about/leadership). Pendiri dan Dewan Direksi adalah item kunci: bisa diganti nama dan diurutkan, tetapi tidak bisa dihapus. Item tanpa anggota tidak ditampilkan di halaman publik.</message>
+	<message key="admin.leadership.groups">Item Kepemimpinan</message>
+	<message key="admin.leadership.groupTitle">Nama Item</message>
+	<message key="admin.leadership.memberCount">Anggota</message>
+	<message key="admin.leadership.members">Anggota</message>
+	<message key="admin.leadership.coreGroup">item kunci</message>
+	<message key="admin.leadership.coreGroup.description">Ini item kunci. Namanya bisa diganti, tetapi item ini tidak bisa dihapus.</message>
+	<message key="admin.leadership.coreGroupLocked">Pendiri dan Dewan Direksi adalah item kunci dan tidak bisa dihapus.</message>
+	<message key="admin.leadership.hiddenWhenEmpty">tersembunyi selama kosong</message>
+	<message key="admin.leadership.viewPage">Lihat halaman Kepemimpinan</message>
+	<message key="admin.leadership.groups.create">Buat Item</message>
+	<message key="admin.leadership.groups.edit">Ubah Item</message>
+	<message key="admin.leadership.groups.none">Belum ada item kepemimpinan.</message>
+	<message key="admin.leadership.groups.confirmDelete">Hapus item ini beserta semua anggotanya?</message>
+	<message key="admin.leadership.titleRequired">Nama wajib diisi.</message>
+	<message key="admin.leadership.positions">Jabatan</message>
+	<message key="admin.leadership.positions.description">Tulis nama jabatan (misalnya Founder, Co-Founder, CEO, Chief Corporate Officer) yang bisa diberikan kepada orang di halaman Kepemimpinan. Satu orang bisa memegang lebih dari satu jabatan; urutan tampilnya mengikuti urutan di daftar ini.</message>
+	<message key="admin.leadership.positionTitle">Nama Jabatan</message>
+	<message key="admin.leadership.holderCount">Pemegang</message>
+	<message key="admin.leadership.positions.create">Buat Jabatan</message>
+	<message key="admin.leadership.positions.edit">Ubah Jabatan</message>
+	<message key="admin.leadership.positions.none">Belum ada jabatan.</message>
+	<message key="admin.leadership.positions.confirmDelete">Hapus jabatan ini? Jabatan akan dilepas dari semua pemegangnya.</message>
+	<message key="admin.leadership.positions.manage">Kelola Jabatan</message>
+	<message key="admin.leadership.setPositions">Jabatan</message>
+	<message key="admin.leadership.setPositions.description">Centang semua jabatan yang dipegang orang ini.</message>
+	<message key="admin.leadership.members.add">Tambah Anggota</message>
+	<message key="admin.leadership.members.none">Belum ada anggota di item ini.</message>
+	<message key="admin.leadership.members.noUsers">Tidak ada pengguna yang ditemukan.</message>
+	<message key="admin.leadership.members.confirmDelete">Keluarkan orang ini dari item?</message>
 </locale>

@@ -1,9 +1,9 @@
 {**
  * templates/admin/index.tpl
  *
- * Copyright (c) 2013-2015 Simon Fraser University Library
- * Copyright (c) 2003-2015 John Willinsky
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+ * Copyright (c) 2024-2026 Sangia Lumera Frontedge
+ * Copyright (c) 2024-2026 Rochmady and Codecanau
+ * Distributed under the GNU GPL v3.
  *
  * Site administration index.
  *
@@ -23,6 +23,7 @@
     <ul>
     	<li><a href="{url op="settings"}">{translate key="admin.siteSettings"}</a></li>
         <li><a href="{url op="aboutSite"}">{translate key="admin.aboutSiteSettings"}</a></li>
+        <li><a href="{url op="leadership"}">{translate key="admin.leadership"}</a></li>
     	<li><a href="{url op="journals"}">{translate key="admin.hostedJournals"}</a></li>
     	<li><a href="{url op="payment-settings"}">{translate key="admin.paymentSettings"}</a></li>
 		<li><a href="{url op="doi-settings"}">{translate key="admin.doi.settings"}</a></li>

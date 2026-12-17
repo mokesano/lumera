@@ -8,9 +8,9 @@ declare(strict_types=1);
 /**
  * @file classes/group/Group.inc.php
  *
- * Copyright (c) 2013-2019 Simon Fraser University
- * Copyright (c) 2000-2019 John Willinsky
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+ * Copyright (c) 2017-2026 Sangia Publishing House
+ * Copyright (c) 2017-2026 Rochmady and Code Lumera
+ * Distributed under the GNU GPL v3.
  *
  * @class Group
  * @ingroup group
@@ -21,6 +21,10 @@ declare(strict_types=1);
 
 define('GROUP_CONTEXT_EDITORIAL_TEAM',    0x000001);
 define('GROUP_CONTEXT_PEOPLE',        0x000002);
+// [LUMERA] Konteks grup level Penerbit (assoc_type = ASSOC_TYPE_SITE, assoc_id = 0).
+// Dipakai oleh PublisherLeadershipService untuk halaman /about/leadership.
+define('GROUP_CONTEXT_PUBLISHER_LEADERSHIP', 0x000003); // Item besar: Founder, Board of Directors, dst.
+define('GROUP_CONTEXT_PUBLISHER_POSITION',   0x000004); // Katalog jabatan kustom: CEO, Co-Founder, dst.
 
 class Group extends DataObject {
     
@@ -32,14 +36,17 @@ class Group extends DataObject {
     }
 
     /**
-     * [SHIM] Legacy Constructor Shim.
+     * [SHIM] Backward compatibility.
      */
     public function Group() {
-        trigger_error(
-            "Class '" . get_class($this) . "' uses deprecated constructor parent::Group(). Please refactor to use parent::__construct().",
-            E_USER_DEPRECATED
-        );
-        self::__construct();
+        if (Config::getVar('debug', 'deprecation_warnings')) {
+            trigger_error(
+                "Class '" . get_class($this) . "' uses deprecated constructor " . get_class($this) . "(). Please refactor to use __construct().",
+                E_USER_DEPRECATED
+            );
+        }
+        $args = func_get_args();
+        call_user_func_array([$this, '__construct'], $args);
     }
 
     /**
@@ -60,7 +67,7 @@ class Group extends DataObject {
     //
     /**
      * Get title of group (primary locale)
-     * @param $locale string
+     * @param string $locale
      * @return string
      */
     public function getTitle($locale) {
@@ -69,8 +76,8 @@ class Group extends DataObject {
 
     /**
      * Set title of group
-     * @param $title string
-     * @param $locale string
+     * @param string $title
+     * @param string $locale
      */
     public function setTitle($title, $locale) {
         return $this->setData('title', $title, $locale);
@@ -86,7 +93,7 @@ class Group extends DataObject {
 
     /**
      * Set context of group
-     * @param $context int
+     * @param mixed $context int
      */
     public function setContext($context) {
         return $this->setData('context',$context);
@@ -102,7 +109,7 @@ class Group extends DataObject {
 
     /**
      * Set publish email flag
-     * @param $publishEmail int
+     * @param mixed $publishEmail int
      */
     public function setPublishEmail($publishEmail) {
         return $this->setData('publishEmail',$publishEmail);
@@ -118,7 +125,7 @@ class Group extends DataObject {
 
     /**
      * Set flag indicating whether or not the group is displayed in "About"
-     * @param $aboutDisplayed boolean
+     * @param mixed $aboutDisplayed boolean
      */
     public function setAboutDisplayed($aboutDisplayed) {
         return $this->setData('aboutDisplayed',$aboutDisplayed);
@@ -135,7 +142,7 @@ class Group extends DataObject {
 
     /**
      * Set ID of group. DEPRECATED in favour of setId.
-     * @param $groupId int
+     * @param int $groupId
      */
     public function setGroupId($groupId) {
         if (Config::getVar('debug', 'deprecation_warnings')) trigger_error('Deprecated function.');
@@ -152,7 +159,7 @@ class Group extends DataObject {
 
     /**
      * Set assoc ID for this group.
-     * @param $assocId int
+     * @param int $assocId
      */
     public function setAssocId($assocId) {
         return $this->setData('assocId', $assocId);
@@ -168,7 +175,7 @@ class Group extends DataObject {
 
     /**
      * Set assoc type for this group.
-     * @param $assocType int
+     * @param mixed $assocType int
      */
     public function setAssocType($assocType) {
         return $this->setData('assocType', $assocType);
@@ -184,11 +191,11 @@ class Group extends DataObject {
 
     /**
      * Set sequence of group.
-     * @param $sequence float
+     * @param mixed $sequence float
      */
     public function setSequence($sequence) {
         return $this->setData('sequence', $sequence);
     }
-}
 
+}
 ?>

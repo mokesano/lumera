@@ -8,9 +8,9 @@ declare(strict_types=1);
 /**
  * @file pages/admin/index.php
  *
- * Copyright (c) 2013-2019 Simon Fraser University
- * Copyright (c) 2003-2019 John Willinsky
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+ * Copyright (c) 2024-2026 Sangia Lumera Frontedge
+ * Copyright (c) 2024-2026 Rochmady and Codecanau
+ * Distributed under the GNU GPL v3.
  *
  * @ingroup pages_admin
  * @brief Handle requests for site administration functions. 
@@ -119,6 +119,30 @@ switch ($op) {
 		define('HANDLER_CLASS', 'AdminCategoriesHandler');
 		import('pages.admin.AdminCategoriesHandler');
 		break;
+	//
+	// Publisher Leadership (/about/leadership)
+	//
+	case 'leadership':
+	case 'createLeadershipGroup':
+	case 'editLeadershipGroup':
+	case 'updateLeadershipGroup':
+	case 'deleteLeadershipGroup':
+	case 'moveLeadershipGroup':
+	case 'leadershipMembers':
+	case 'addLeadershipMember':
+	case 'deleteLeadershipMember':
+	case 'moveLeadershipMember':
+	case 'leadershipPositions':
+	case 'createLeadershipPosition':
+	case 'editLeadershipPosition':
+	case 'updateLeadershipPosition':
+	case 'deleteLeadershipPosition':
+	case 'moveLeadershipPosition':
+	case 'leadershipMemberPositions':
+	case 'saveLeadershipMemberPositions':
+		define('HANDLER_CLASS', 'AdminLeadershipHandler');
+		import('pages.admin.AdminLeadershipHandler');
+		break;
 	// 
 	// About Publisher
 	//
@@ -128,6 +152,6 @@ switch ($op) {
 		define('HANDLER_CLASS', 'AdminHandler');
 		import('pages.admin.AdminHandler');
 		break;
-}
 
+}
 ?>
