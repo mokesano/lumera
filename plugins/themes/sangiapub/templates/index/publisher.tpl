@@ -1,9 +1,9 @@
 {**
  * templates/index/publisher.tpl
  *
- * Copyright (c) 2013-2015 Simon Fraser University Library
- * Copyright (c) 2003-2015 John Willinsky
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+ * Copyright (c) 2017-2026 Sangia Publishing House
+ * Copyright (c) 2017-2026 Rochmady and Wizdam Team
+ * Distributed under the GNU GPL v3.
  *
  * Publisher index.
  *
@@ -161,7 +161,7 @@
                     </div>
                     <div class="columns  small-12 medium-4 large-4 cms-tile-row-medium">
                         <div id="id60" class="">
-                            <div class="cms-hp-tile cms-hp-tile-image cms-hp-tile-image" style="background-image: url(//journals.sangia.org/public/journals/1/cover_issue_48_en_US.jpg?as=webp);">
+                            <div class="cms-hp-tile cms-hp-tile-image cms-hp-tile-image" style="background-image: url(//journals.sangia.org/public/journals/1/cover_issue_62_en_US.jpg?as=webp);">
                                 <a class="tile-toggle" href="//journals.sangia.org/ISLE" target="_blank">
                                     <div class="tile-detail">
                                         <div class="cms-richtext"><p>Our open access online journal</p></div>

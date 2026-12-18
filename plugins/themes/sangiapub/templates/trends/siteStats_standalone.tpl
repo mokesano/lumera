@@ -3,10 +3,14 @@
  * 
  * Copyright (c) 2017-2026 Sangia Publishing House
  * Copyright (c) 2018-2026 Rochmady and Wizdam Team
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+ * Distributed under the GNU GPL v3.
  *
  * [WIZDAM] - Tampilan Statistik Level Site dengan Smarty Modifiers Custom
  *}
+{strip}
+    {include file="common/header.tpl"}
+{/strip}
+
 <div class="wizdam-futuristic-dashboard">
     <div class="dashboard-header">
         <h2>Platform Intelligence</h2>
@@ -17,8 +21,8 @@
         <div class="stats-card">
             <h3>Total Article Views</h3>
             <div class="metric-display">
-                <span class="metric-number">{$allTotalViews|smartyMetricNumber}</span>
-                <span class="metric-suffix">{$allTotalViews|smartyMetricSuffix}</span>
+                <span class="metric-number">{$allTotalViews|metric_number}</span>
+                <span class="metric-suffix">{$allTotalViews|metric_suffix}</span>
             </div>
             <span class="raw-data" title="Exact views: {$allTotalViews|number_format}">
                 <i class="icon-eye"></i> {$allTotalViews|number_format}
@@ -28,8 +32,8 @@
         <div class="stats-card">
             <h3>Total PDF Downloads</h3>
             <div class="metric-display">
-                <span class="metric-number">{$allTotalDownloads|smartyMetricNumber}</span>
-                <span class="metric-suffix">{$allTotalDownloads|smartyMetricSuffix}</span>
+                <span class="metric-number">{$allTotalDownloads|metric_number}</span>
+                <span class="metric-suffix">{$allTotalDownloads|metric_suffix}</span>
             </div>
             <span class="raw-data" title="Exact downloads: {$allTotalDownloads|number_format}">
                 <i class="icon-download"></i> {$allTotalDownloads|number_format}
@@ -39,8 +43,8 @@
         <div class="stats-card">
             <h3>Registered Authors</h3>
             <div class="metric-display">
-                <span class="metric-number">{$allTotalAuthors|smartyMetricNumber}</span>
-                <span class="metric-suffix">{$allTotalAuthors|smartyMetricSuffix}</span>
+                <span class="metric-number">{$allTotalAuthors|metric_number}</span>
+                <span class="metric-suffix">{$allTotalAuthors|metric_suffix}</span>
             </div>
         </div>
     </div>
@@ -51,14 +55,14 @@
             {foreach from=$journalsStats item=jStat}
                 <li class="journal-item">
                     <div class="journal-info">
-                        <a href="{url journal=$jStat.path page="index"}">{$jStat.title}</a>
+                        <a href="{url journal=$jStat.path page="index"}">{$jStat.title|escape}</a>
                     </div>
                     <div class="journal-metrics">
                         <span class="metric-badge views">
-                            <i class="icon-eye"></i> {$jStat.views|smartyMetricNumber} {$jStat.views|smartyMetricSuffix}
+                            <i class="icon-eye"></i> {$jStat.views|metric_number} {$jStat.views|metric_suffix}
                         </span>
                         <span class="metric-badge downloads">
-                            <i class="icon-download"></i> {$jStat.downloads|smartyMetricNumber} {$jStat.downloads|smartyMetricSuffix}
+                            <i class="icon-download"></i> {$jStat.downloads|metric_number} {$jStat.downloads|metric_suffix}
                         </span>
                     </div>
                 </li>
@@ -66,3 +70,5 @@
         </ul>
     </div>
 </div>
+
+{include file="common/footer.tpl"}

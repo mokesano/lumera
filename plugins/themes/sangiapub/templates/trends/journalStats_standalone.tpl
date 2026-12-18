@@ -3,29 +3,33 @@
  * 
  * Copyright (c) 2017-2026 Sangia Publishing House
  * Copyright (c) 2018-2026 Rochmady and Wizdam Team
- * Distributed under the GNU GPL v2. For full terms see the file docs/COPYING.
+ * Distributed under the GNU GPL v3.
  *
  * [WIZDAM] - Tampilan Statistik Level Jurnal
  *}
- 
+{strip}
+    {assign var="pageTitleTranslated" value="Journal Analytics"}
+    {include file="common/header.tpl"}
+{/strip}
+
 <div class="wizdam-journal-dashboard">
-    <h2>{$currentJournalTitle} Analytics</h2>
+    <h2>{$currentJournalTitle|escape} Analytics</h2>
     <p class="last-updated"><small>Last updated: {$lastUpdated}</small></p>
 
     <div class="stats-grid">
         <div class="stats-card highlight">
             <h3>Total Views</h3>
             <div class="metric-display">
-                <span class="metric-number">{$journalTotalViews|smartyMetricNumber}</span>
-                <span class="metric-suffix">{$journalTotalViews|smartyMetricSuffix}</span>
+                <span class="metric-number">{$journalTotalViews|metric_number}</span>
+                <span class="metric-suffix">{$journalTotalViews|metric_suffix}</span>
             </div>
         </div>
 
         <div class="stats-card highlight">
             <h3>Total Downloads</h3>
             <div class="metric-display">
-                <span class="metric-number">{$journalTotalDownloads|smartyMetricNumber}</span>
-                <span class="metric-suffix">{$journalTotalDownloads|smartyMetricSuffix}</span>
+                <span class="metric-number">{$journalTotalDownloads|metric_number}</span>
+                <span class="metric-suffix">{$journalTotalDownloads|metric_suffix}</span>
             </div>
         </div>
         
@@ -54,3 +58,5 @@
         </div>
     </div>
 </div>
+
+{include file="common/footer.tpl"}

@@ -28,18 +28,30 @@ class JournalStatsHandler extends Handler {
     }
 
     /**
-     * Mengizinkan halaman statistik ini diakses di root (Site Level)
-     * tanpa memicu error 404/Context Required.
+     * Mengizinkan halaman statistik ini diakses di root (Site Level).
+     * [LUMERA FIX] Sebelumnya menambahkan ContextRequiredPolicy lewat
+     * import('classes.security.authorization.ContextRequiredPolicy') --
+     * file itu tidak ada di classes/ (hanya di lib/pkp/), dan policy
+     * tersebut justru MEWAJIBKAN konteks jurnal, kebalikan dari tujuan
+     * halaman ini. Akibatnya halaman statistik root selalu gagal tampil.
+     * Sekarang cukup memakai policy dasar (akses situs + HTTPS).
      * @param Request $request
      * @param array $args
      * @param array $roleAssignments
      * @return bool
      */
     public function authorize($request, $args, $roleAssignments) {
-        import('classes.security.authorization.ContextRequiredPolicy');
-        // Parameter ke-3 adalah false untuk mengizinkan akses tanpa konteks jurnal
-        $this->addPolicy(new ContextRequiredPolicy($request, 'user.authorization.noContext'));
         return parent::authorize($request, $args, $roleAssignments);
+    }
+
+    /**
+     * [LUMERA] Rute /about/statistics di root (lihat pages/about/index.php).
+     * Memakai logika yang sama dengan /statistics.
+     * @param array $args
+     * @param Request $request
+     */
+    public function statistics($args = [], $request = null) {
+        $this->index((array) $args, $request);
     }
 
     /**
@@ -48,6 +60,7 @@ class JournalStatsHandler extends Handler {
      * @param Request $request
      */
     public function index(array $args = [], $request = NULL) {
+        if (!$request) $request = Application::get()->getRequest();
         $journal = $request->getJournal();
         $templateMgr = TemplateManager::getManager($request);
 
