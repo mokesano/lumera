@@ -21,7 +21,7 @@
 {/strip}
 
 <div id="publisherLeadership" class="wizdam-publisher-page">
-    <h2>{$siteTitle|escape}</h2>
+    <h2 class="u-hide">{$siteTitle|escape}</h2>
 
     {if $pageContent|trim != ''}
         <div class="wi-page-content publisher-leadership-intro">
